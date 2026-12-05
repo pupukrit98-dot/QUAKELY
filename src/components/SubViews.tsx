@@ -1,0 +1,740 @@
+import React, { useState } from 'react';
+import {
+  ArrowRight,
+  CheckCircle2,
+  Clock,
+  ExternalLink,
+  FolderKanban,
+  LifeBuoy,
+  Lock,
+  MapPin,
+  Phone,
+  RotateCcw,
+  ShieldCheck,
+  SlidersHorizontal,
+  Star,
+} from 'lucide-react';
+import {
+  AGE_GROUP_GUIDES,
+  EMERGENCY_CONTACTS,
+  IMPORTANT_NOTICES,
+  PSYCHOSOCIAL_BREAKDOWN,
+  TULUNGAGUNG_POSKOS,
+  type MissionCategory,
+  type MissionItem,
+} from '../data/missions';
+import { MissionIcon } from './MissionIcon';
+import { AnalyticsWidgets } from './AnalyticsWidgets';
+import { TulungagungPoskoMap } from './TulungagungPoskoMap';
+
+export type OpenMode = 'portal' | 'newtab';
+
+interface SubViewProps {
+  missions: MissionItem[];
+  favoriteIds: string[];
+  recentIds: string[];
+  openMode: OpenMode;
+  onChangeOpenMode: (mode: OpenMode) => void;
+  onToggleFavorite: (missionId: string) => void;
+  onClearRecent: () => void;
+  onOpenMission: (mission: MissionItem) => void;
+  onNavigateTab: (
+    tab: 'dashboard' | 'layanan' | 'katalog' | 'monitoring' | 'direktori' | 'pengaturan'
+  ) => void;
+  onOpenNoticesModal: () => void;
+}
+
+export function DashboardAnalyticsView({
+  missions,
+  recentIds,
+  onOpenMission,
+  onNavigateTab,
+  onOpenNoticesModal,
+}: SubViewProps) {
+  const recentMissions = recentIds
+    .map((id) => missions.find((m) => m.id === id))
+    .filter((m): m is MissionItem => Boolean(m));
+
+  const totalPoskoActivities = TULUNGAGUNG_POSKOS.reduce(
+    (sum, p) => sum + p.totalActivities,
+    0
+  );
+
+  return (
+    <div className="space-y-5">
+      <div className="rounded-2xl bg-[#0D2144]/85 border border-sky-300/20 p-5 backdrop-blur-md">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2 text-xs font-medium text-sky-300">
+              <ShieldCheck className="w-4 h-4" />
+              <span>Dashboard Layanan · Mission 09 · Privasi Warga Terjaga</span>
+            </div>
+            <h1 className="text-xl sm:text-2xl font-bold text-white mt-1">
+              Ringkasan Layanan &amp; Kegiatan 3 Posko Tulungagung
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-200 mt-1">
+              Informasi mudah dibaca untuk anak-anak, orang tua, dan lansia. Hanya menampilkan jumlah kegiatan gabungan tanpa menyimpan identitas pribadi.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => onOpenMission(missions[missions.length - 1])}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <span>Buka Portal Monev (Misi 10)</span>
+            <ArrowRight className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-5">
+          <div className="rounded-xl bg-[#08162E]/70 border border-sky-300/15 p-3.5">
+            <p className="text-xs text-slate-300">Posko Aktif (Tulungagung)</p>
+            <p className="text-2xl font-bold text-white font-mono tabular-nums mt-1">3 Posko</p>
+            <p className="text-[11px] text-sky-300 mt-1">Tulungagung, Kedungwaru, Boyolangu</p>
+          </div>
+          <div className="rounded-xl bg-[#08162E]/70 border border-sky-300/15 p-3.5">
+            <p className="text-xs text-slate-300">Kegiatan di 3 Posko</p>
+            <p className="text-2xl font-bold text-white font-mono tabular-nums mt-1">
+              {totalPoskoActivities}
+            </p>
+            <p className="text-[11px] text-emerald-300 mt-1">Data agregat simulasi</p>
+          </div>
+          <div className="rounded-xl bg-[#08162E]/70 border border-sky-300/15 p-3.5">
+            <p className="text-xs text-slate-300">Total Layanan Gabungan</p>
+            <p className="text-2xl font-bold text-white font-mono tabular-nums mt-1">1.248</p>
+            <p className="text-[11px] text-sky-300 mt-1">Tanpa identitas penyintas</p>
+          </div>
+          <div className="rounded-xl bg-[#08162E]/70 border border-sky-300/15 p-3.5">
+            <p className="text-xs text-slate-300">Info &amp; Peringatan</p>
+            <p className="text-2xl font-bold text-white font-mono tabular-nums mt-1">
+              {IMPORTANT_NOTICES.length}
+            </p>
+            <p className="text-[11px] text-amber-300 mt-1">Arahan resmi BMKG &amp; tim</p>
+          </div>
+        </div>
+      </div>
+
+      <TulungagungPoskoMap onOpenMission={onOpenMission} />
+
+      <AnalyticsWidgets
+        onOpenMission={onOpenMission}
+        onOpenMonitoring={() => onNavigateTab('monitoring')}
+        onOpenNoticesModal={onOpenNoticesModal}
+      />
+
+      {recentMissions.length > 0 && (
+        <div className="rounded-2xl bg-[#0D2144]/85 border border-sky-300/20 p-5 backdrop-blur-md">
+          <h2 className="text-sm font-bold text-white mb-3">Terakhir Anda Buka</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {recentMissions.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => onOpenMission(m)}
+                className="flex items-center gap-3 p-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-left transition-colors cursor-pointer"
+              >
+                <div className="w-10 h-10 rounded-lg bg-sky-100 text-[#0B2247] flex items-center justify-center shrink-0">
+                  <MissionIcon iconKey={m.iconKey} className="w-5 h-5" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[11px] text-sky-300 font-medium">
+                    {m.groupLabel} · {m.code}
+                  </p>
+                  <p className="text-sm font-semibold text-white truncate">{m.title}</p>
+                </div>
+                <ArrowRight className="w-4 h-4 text-sky-300 shrink-0" />
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function ServicesDirectoryView({
+  missions,
+  favoriteIds,
+  onToggleFavorite,
+  onOpenMission,
+}: SubViewProps) {
+  const [selectedCategory, setSelectedCategory] = useState<'Semua' | MissionCategory>('Semua');
+
+  const categories: Array<'Semua' | MissionCategory> = [
+    'Semua',
+    'Standar & Panduan',
+    'Layanan & Asesmen',
+    'Edukasi & SDM',
+    'Jejaring & Evaluasi',
+  ];
+
+  const filtered =
+    selectedCategory === 'Semua'
+      ? missions
+      : missions.filter((m) => m.category === selectedCategory);
+
+  return (
+    <div className="space-y-5">
+      <div className="rounded-2xl bg-[#0D2144]/85 border border-sky-300/20 p-5 backdrop-blur-md">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <p className="text-xs font-medium text-sky-300">Direktori Lengkap · Mission 01–10</p>
+            <h1 className="text-xl sm:text-2xl font-bold text-white mt-0.5">
+              Semua Layanan &amp; Portal Misi
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-300 mt-1">
+              Pilih kelompok layanan di bawah ini untuk langsung masuk ke halaman web masing-masing misi.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5 bg-[#08162E]/80 p-1 rounded-xl border border-sky-300/15">
+            {categories.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setSelectedCategory(cat)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  selectedCategory === cat
+                    ? 'bg-sky-500 text-slate-950 font-semibold'
+                    : 'text-slate-300 hover:text-white hover:bg-white/5'
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+        {filtered.map((mission) => {
+          const isFav = favoriteIds.includes(mission.id);
+          return (
+            <div
+              key={mission.id}
+              className="rounded-2xl bg-gradient-to-br from-[#F4F8FF] to-[#E0EDFE] text-[#0B2247] p-5 flex flex-col justify-between shadow-sm"
+            >
+              <div>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-11 h-11 rounded-xl bg-[#0B2247] text-white flex items-center justify-center shrink-0">
+                      <MissionIcon iconKey={mission.iconKey} className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs font-medium text-slate-600">
+                        {mission.groupLabel} · {mission.code}
+                      </p>
+                      <h2 className="text-base font-bold text-[#0B2247] truncate">
+                        {mission.title}
+                      </h2>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => onToggleFavorite(mission.id)}
+                    aria-label={isFav ? 'Hapus favorit' : 'Simpan favorit'}
+                    className="p-1.5 rounded-lg hover:bg-slate-900/10 transition-colors cursor-pointer shrink-0"
+                  >
+                    <Star
+                      className={`w-4 h-4 ${
+                        isFav ? 'fill-amber-500 text-amber-500' : 'text-slate-500'
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                <p className="text-xs sm:text-sm text-slate-700 mt-3 leading-relaxed">
+                  {mission.fullDesc}
+                </p>
+              </div>
+
+              <div className="mt-4 pt-3 border-t border-slate-300/70 flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => onOpenMission(mission)}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#0B2247] hover:bg-[#13366E] text-white text-xs font-semibold transition-colors cursor-pointer"
+                >
+                  <span>Masuk Portal</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+
+                <a
+                  href={mission.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/80 hover:bg-white text-[#0B2247] text-xs font-semibold border border-slate-300 transition-colors"
+                >
+                  <span>Tab Baru</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+export function ToolkitCatalogView({ missions, onOpenMission }: SubViewProps) {
+  const groups: Array<{ title: string; subtitle: string; ids: string[] }> = [
+    {
+      title: 'Perangkat Standar & Panduan Praktisi',
+      subtitle: 'Aturan kerja aman, panduan menenangkan hati, dan langkah pertolongan pertama.',
+      ids: ['mission-01', 'mission-02'],
+    },
+    {
+      title: 'Perangkat Asesmen & Pendampingan Warga',
+      subtitle: 'Peta kebutuhan posko gempa, kegiatan anak, dan bimbingan untuk orang tua.',
+      ids: ['mission-05', 'mission-03', 'mission-04'],
+    },
+    {
+      title: 'Perangkat Edukasi, Pelatihan & Evaluasi',
+      subtitle: 'Materi bacaan sederhana, pelatihan relawan, rujukan, serta pelaporan kegiatan.',
+      ids: ['mission-06', 'mission-07', 'mission-08', 'mission-10'],
+    },
+  ];
+
+  return (
+    <div className="space-y-5">
+      <div className="rounded-2xl bg-[#0D2144]/85 border border-sky-300/20 p-5 backdrop-blur-md">
+        <div className="flex items-center gap-2.5 text-sky-300 text-xs font-medium">
+          <FolderKanban className="w-4 h-4" />
+          <span>Katalog Perangkat Psikososial</span>
+        </div>
+        <h1 className="text-xl sm:text-2xl font-bold text-white mt-1">
+          Panduan &amp; Alat Bantu untuk Semua Usia
+        </h1>
+        <p className="text-xs sm:text-sm text-slate-200 mt-1">
+          Disusun dengan bahasa sederhana agar mudah dipahami oleh anak-anak, orang tua, maupun lansia.
+        </p>
+      </div>
+
+      {/* Friendly Age-Group Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        {AGE_GROUP_GUIDES.map((guide) => {
+          const target = missions.find((m) => m.id === guide.targetMissionId);
+          return (
+            <div
+              key={guide.group}
+              className="rounded-2xl bg-gradient-to-br from-[#F4F8FF] to-[#DFECFE] text-[#0B2247] p-5 flex flex-col justify-between"
+            >
+              <div>
+                <p className="text-xs font-bold text-sky-800">{guide.group}</p>
+                <h2 className="text-base font-bold mt-1">{guide.title}</h2>
+                <p className="text-xs sm:text-sm text-slate-700 mt-2 leading-relaxed">
+                  {guide.desc}
+                </p>
+              </div>
+              {target && (
+                <button
+                  type="button"
+                  onClick={() => onOpenMission(target)}
+                  className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#0B2247] hover:bg-[#13366E] text-white text-xs font-semibold transition-colors w-fit cursor-pointer"
+                >
+                  <span>{guide.actionLabel}</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="space-y-4">
+        {groups.map((grp) => (
+          <div
+            key={grp.title}
+            className="rounded-2xl bg-[#0D2144]/85 border border-sky-300/20 p-5 backdrop-blur-md"
+          >
+            <h2 className="text-base font-bold text-white">{grp.title}</h2>
+            <p className="text-xs text-slate-300 mt-0.5 mb-4">{grp.subtitle}</p>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+              {grp.ids.map((id) => {
+                const mission = missions.find((m) => m.id === id);
+                if (!mission) return null;
+                return (
+                  <button
+                    key={mission.id}
+                    type="button"
+                    onClick={() => onOpenMission(mission)}
+                    className="flex items-center gap-3.5 p-3.5 rounded-xl bg-gradient-to-r from-[#F2F7FF] to-[#DFECFE] text-[#0B2247] hover:brightness-105 transition-all text-left cursor-pointer group"
+                  >
+                    <div className="w-10 h-10 rounded-lg bg-[#0B2247] text-white flex items-center justify-center shrink-0">
+                      <MissionIcon iconKey={mission.iconKey} className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[11px] font-medium text-slate-600">
+                        {mission.groupLabel} · {mission.code}
+                      </p>
+                      <p className="text-sm font-bold truncate">{mission.title}</p>
+                    </div>
+                    <ArrowRight className="w-4 h-4 text-[#0B2247] group-hover:translate-x-0.5 transition-transform shrink-0" />
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function MonitoringView({ missions, onOpenMission, onOpenNoticesModal }: SubViewProps) {
+  const monevMission = missions.find((m) => m.id === 'mission-10');
+  const careMapMission = missions.find((m) => m.id === 'mission-05');
+
+  const grandTotal = TULUNGAGUNG_POSKOS.reduce((s, p) => s + p.totalActivities, 0);
+
+  return (
+    <div className="space-y-5">
+      <div className="rounded-2xl bg-[#0D2144]/85 border border-sky-300/20 p-5 backdrop-blur-md flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2 text-xs font-medium text-sky-300">
+            <Lock className="w-3.5 h-3.5" />
+            <span>Monitoring Agregat · Tanpa Identitas Pribadi</span>
+          </div>
+          <h1 className="text-xl sm:text-2xl font-bold text-white mt-1">
+            Pemantauan Jumlah Kegiatan di 3 Posko Tulungagung
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-200 mt-1 max-w-2xl">
+            Menampilkan jumlah kegiatan gabungan (data fiktif simulasi) di Kecamatan Tulungagung, Kecamatan Kedungwaru, dan Kecamatan Boyolangu tanpa mencatat nama atau data pribadi penyintas.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {careMapMission && (
+            <button
+              type="button"
+              onClick={() => onOpenMission(careMapMission)}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white text-xs font-semibold transition-colors cursor-pointer"
+            >
+              <span>Peta Asesmen (Misi 05)</span>
+            </button>
+          )}
+          {monevMission && (
+            <button
+              type="button"
+              onClick={() => onOpenMission(monevMission)}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-bold transition-colors cursor-pointer"
+            >
+              <span>Buka Portal Misi 10</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Aggregate Table Across 3 Tulungagung Poskos */}
+      <div className="rounded-2xl bg-[#0D2144]/85 border border-sky-300/20 p-5 backdrop-blur-md overflow-x-auto">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <h2 className="text-base font-bold text-white">
+            Rekapitulasi Agregat Kegiatan Psikososial (Data Fiktif)
+          </h2>
+          <span className="text-xs font-medium text-emerald-300">
+            Total Gabungan: <strong className="font-mono tabular-nums">{grandTotal}</strong> kegiatan
+          </span>
+        </div>
+
+        <table className="w-full text-left border-collapse min-w-[640px]">
+          <thead>
+            <tr className="border-b border-sky-300/20 text-xs text-sky-200">
+              <th className="py-2.5 pr-4 font-semibold">Kecamatan &amp; Posko</th>
+              <th className="py-2.5 px-3 font-semibold">Status Layanan</th>
+              <th className="py-2.5 px-3 font-semibold text-right">Anak-Anak</th>
+              <th className="py-2.5 px-3 font-semibold text-right">Orang Tua</th>
+              <th className="py-2.5 px-3 font-semibold text-right">Lansia</th>
+              <th className="py-2.5 pl-3 font-semibold text-right">Jumlah Total</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-white/10 text-sm">
+            {TULUNGAGUNG_POSKOS.map((posko) => {
+              const isOpen = posko.status === 'Buka & Melayani';
+              return (
+                <tr key={posko.id} className="hover:bg-white/5 transition-colors">
+                  <td className="py-3 pr-4">
+                    <p className="font-bold text-white">{posko.kecamatan}</p>
+                    <p className="text-xs text-slate-300">{posko.name}</p>
+                  </td>
+                  <td className="py-3 px-3">
+                    <span
+                      className={`inline-flex items-center gap-1.5 text-xs font-semibold ${
+                        isOpen ? 'text-emerald-300' : 'text-amber-300'
+                      }`}
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                      <span>{posko.status}</span>
+                    </span>
+                  </td>
+                  <td className="py-3 px-3 text-right font-mono tabular-nums text-slate-100">
+                    {posko.childrenActivities}
+                  </td>
+                  <td className="py-3 px-3 text-right font-mono tabular-nums text-slate-100">
+                    {posko.parentActivities}
+                  </td>
+                  <td className="py-3 px-3 text-right font-mono tabular-nums text-slate-100">
+                    {posko.elderlyActivities}
+                  </td>
+                  <td className="py-3 pl-3 text-right font-mono tabular-nums font-bold text-sky-300">
+                    {posko.totalActivities}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      <TulungagungPoskoMap onOpenMission={onOpenMission} compact />
+
+      <AnalyticsWidgets
+        onOpenMission={onOpenMission}
+        onOpenMonitoring={() => {
+          if (monevMission) onOpenMission(monevMission);
+        }}
+        onOpenNoticesModal={onOpenNoticesModal}
+      />
+
+      <div className="rounded-2xl bg-[#0D2144]/85 border border-sky-300/20 p-5 backdrop-blur-md">
+        <h2 className="text-base font-bold text-white mb-3">Distribusi Layanan Psikososial</h2>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          {PSYCHOSOCIAL_BREAKDOWN.map((item) => {
+            const target = missions.find((m) => m.id === item.relatedMissionId);
+            return (
+              <div
+                key={item.id}
+                className="rounded-xl bg-[#08162E]/75 border border-sky-300/15 p-4 flex flex-col justify-between"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-semibold text-white">{item.label}</span>
+                    <span className="text-sm font-bold text-sky-300 font-mono tabular-nums">
+                      {item.percent}%
+                    </span>
+                  </div>
+                  <p className="text-2xl font-bold text-white font-mono tabular-nums mt-2">
+                    {item.count.toLocaleString('id-ID')} sesi
+                  </p>
+                </div>
+                {target && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenMission(target)}
+                    className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-sky-300 hover:text-white cursor-pointer"
+                  >
+                    <span>Kelola di {target.groupLabel}</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function HelpDirectoryView({ missions, onOpenMission }: SubViewProps) {
+  const networkMission = missions.find((m) => m.id === 'mission-08');
+  const assessmentMission = missions.find((m) => m.id === 'mission-05');
+
+  return (
+    <div className="space-y-5">
+      <div className="rounded-2xl bg-[#0D2144]/85 border border-sky-300/20 p-5 backdrop-blur-md flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2 text-sky-300 text-xs font-medium">
+            <LifeBuoy className="w-4 h-4" />
+            <span>Direktori Bantuan · Kabupaten Tulungagung &amp; Nasional</span>
+          </div>
+          <h1 className="text-xl sm:text-2xl font-bold text-white mt-1">
+            Lokasi 3 Posko Tulungagung &amp; Nomor Bantuan Darurat
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-200 mt-1">
+            Daftar tempat layanan terdekat yang aman untuk anak-anak, orang tua, dan lansia tanpa perlu khawatir soal kerahasiaan data pribadi.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {assessmentMission && (
+            <button
+              type="button"
+              onClick={() => onOpenMission(assessmentMission)}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white text-xs font-semibold transition-colors cursor-pointer"
+            >
+              <span>Care Map (Misi 05)</span>
+            </button>
+          )}
+          {networkMission && (
+            <button
+              type="button"
+              onClick={() => onOpenMission(networkMission)}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-bold transition-colors cursor-pointer"
+            >
+              <span>Jejaring &amp; Rujukan (Misi 08)</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* 3 Posko Tulungagung Directory Cards */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        {TULUNGAGUNG_POSKOS.map((posko) => {
+          const isOpen = posko.status === 'Buka & Melayani';
+          return (
+            <div
+              key={posko.id}
+              className="rounded-2xl bg-gradient-to-br from-[#F4F8FF] to-[#DFECFE] text-[#0B2247] p-5 flex flex-col justify-between"
+            >
+              <div>
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-bold text-sky-800">{posko.kecamatan}</p>
+                    <h2 className="text-base font-bold mt-0.5">{posko.name}</h2>
+                  </div>
+                  <span
+                    className={`inline-flex items-center gap-1 text-xs font-bold ${
+                      isOpen ? 'text-emerald-700' : 'text-amber-700'
+                    }`}
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                    <span>{posko.status}</span>
+                  </span>
+                </div>
+
+                <div className="mt-3 space-y-1.5 text-xs text-slate-700">
+                  <p className="flex items-start gap-2">
+                    <MapPin className="w-4 h-4 text-[#0B2247] shrink-0 mt-0.5" />
+                    <span>{posko.address}</span>
+                  </p>
+                  <p className="flex items-center gap-2">
+                    <Clock className="w-4 h-4 text-[#0B2247] shrink-0" />
+                    <span>{posko.hours}</span>
+                  </p>
+                </div>
+
+                <p className="text-xs text-slate-700 mt-3 leading-relaxed">{posko.friendlyNote}</p>
+              </div>
+
+              <div className="mt-4 pt-3 border-t border-slate-300/70 flex flex-wrap gap-2 text-[11px] font-semibold text-[#0B2247]">
+                {posko.highlights.map((hl, idx) => (
+                  <React.Fragment key={hl}>
+                    {idx > 0 && <span aria-hidden="true">·</span>}
+                    <span>{hl}</span>
+                  </React.Fragment>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* National Emergency Contacts */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {EMERGENCY_CONTACTS.map((contact) => (
+          <div
+            key={contact.name}
+            className="rounded-2xl bg-[#0D2144]/85 border border-sky-300/20 text-white p-5 flex items-start gap-4"
+          >
+            <div className="w-11 h-11 rounded-xl bg-sky-100 text-[#0B2247] flex items-center justify-center shrink-0">
+              <Phone className="w-5 h-5" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <h2 className="text-base font-bold text-white">{contact.name}</h2>
+              <p className="text-lg font-extrabold text-sky-300 font-mono tabular-nums mt-0.5">
+                {contact.number}
+              </p>
+              <p className="text-xs text-slate-300 mt-1.5 leading-relaxed">{contact.desc}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function SettingsView({
+  openMode,
+  onChangeOpenMode,
+  favoriteIds,
+  recentIds,
+  onClearRecent,
+}: SubViewProps) {
+  return (
+    <div className="space-y-5 max-w-3xl">
+      <div className="rounded-2xl bg-[#0D2144]/85 border border-sky-300/20 p-5 backdrop-blur-md">
+        <div className="flex items-center gap-2 text-sky-300 text-xs font-medium">
+          <SlidersHorizontal className="w-4 h-4" />
+          <span>Pengaturan Portal</span>
+        </div>
+        <h1 className="text-xl sm:text-2xl font-bold text-white mt-1">
+          Preferensi Akses &amp; Navigasi
+        </h1>
+        <p className="text-xs sm:text-sm text-slate-300 mt-1">
+          Atur cara membuka halaman web Mission 01–10 saat Anda menekan kartu layanan di Beranda.
+        </p>
+
+        <div className="mt-5 space-y-3">
+          <button
+            type="button"
+            onClick={() => onChangeOpenMode('portal')}
+            className={`w-full text-left p-4 rounded-xl border transition-colors cursor-pointer flex items-start justify-between gap-3 ${
+              openMode === 'portal'
+                ? 'bg-sky-500/15 border-sky-400 text-white'
+                : 'bg-white/5 border-white/10 text-slate-300 hover:bg-white/10'
+            }`}
+          >
+            <div>
+              <p className="text-sm font-bold">
+                Buka Langsung di Dalam Dashboard (Portal Terintegrasi)
+              </p>
+              <p className="text-xs text-slate-300 mt-1">
+                Halaman web tujuan tampil di dalam Quakely agar Anda tetap mudah berpindah antar-Misi 01 hingga 10.
+              </p>
+            </div>
+            {openMode === 'portal' && <CheckCircle2 className="w-5 h-5 text-sky-300 shrink-0" />}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onChangeOpenMode('newtab')}
+            className={`w-full text-left p-4 rounded-xl border transition-colors cursor-pointer flex items-start justify-between gap-3 ${
+              openMode === 'newtab'
+                ? 'bg-sky-500/15 border-sky-400 text-white'
+                : 'bg-white/5 border-white/10 text-slate-300 hover:bg-white/10'
+            }`}
+          >
+            <div>
+              <p className="text-sm font-bold">Langsung Buka di Tab Browser Baru</p>
+              <p className="text-xs text-slate-300 mt-1">
+                Mengklik kartu Kelompok langsung membuka tautan Google Apps Script / Care Map di tab browser baru.
+              </p>
+            </div>
+            {openMode === 'newtab' && <CheckCircle2 className="w-5 h-5 text-sky-300 shrink-0" />}
+          </button>
+        </div>
+      </div>
+
+      <div className="rounded-2xl bg-[#0D2144]/85 border border-sky-300/20 p-5 backdrop-blur-md flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <p className="text-sm font-bold text-white">Riwayat &amp; Favorit Lokal</p>
+          <p className="text-xs text-slate-300 mt-0.5 tabular-nums">
+            {favoriteIds.length} misi favorit tersimpan · {recentIds.length} riwayat akses terakhir
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={onClearRecent}
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-semibold text-white transition-colors cursor-pointer"
+        >
+          <RotateCcw className="w-3.5 h-3.5" />
+          <span>Bersihkan Riwayat</span>
+        </button>
+      </div>
+    </div>
+  );
+}
