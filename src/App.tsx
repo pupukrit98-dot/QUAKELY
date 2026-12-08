@@ -25,6 +25,7 @@ import {
 import { PulseDivider } from './components/QuakelyArtwork';
 import { MissionIcon } from './components/MissionIcon';
 import { MissionPortalView } from './components/MissionPortalView';
+import { Mission01SopView } from './components/Mission01SopView';
 import { Mission02PanduanView } from './components/Mission02PanduanView';
 import { Mission06MediaView } from './components/Mission06MediaView';
 import { Mission07TanggapRasaView } from './components/Mission07TanggapRasaView';
@@ -114,6 +115,7 @@ export default function App() {
 
     if (
       openMode === 'newtab' &&
+      mission.id !== 'mission-01' &&
       mission.id !== 'mission-02' &&
       mission.id !== 'mission-06' &&
       mission.id !== 'mission-07' &&
@@ -466,7 +468,18 @@ export default function App() {
           <div className="max-w-[1280px] mx-auto space-y-4">
             {activeMission ? (
               <div className="pt-3">
-                {activeMission.id === 'mission-02' ? (
+                {activeMission.id === 'mission-01' ? (
+                  <Mission01SopView
+                    mission={activeMission}
+                    onBackHome={() => setActiveMission(null)}
+                    isFavorite={favoriteIds.includes(activeMission.id)}
+                    onToggleFavorite={handleToggleFavorite}
+                    onOpenMissionById={(id) => {
+                      const target = MISSIONS.find((item) => item.id === id);
+                      if (target) handleOpenMission(target);
+                    }}
+                  />
+                ) : activeMission.id === 'mission-02' ? (
                   <Mission02PanduanView
                     mission={activeMission}
                     onBackHome={() => setActiveMission(null)}
