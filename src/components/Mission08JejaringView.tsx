@@ -125,6 +125,12 @@ export const Mission08JejaringView: React.FC<Mission08JejaringViewProps> = ({
     });
   }, [directoryQuery, selectedCategory]);
 
+  const hasPossiblePiiWarning = useMemo(() => {
+    const text = conditionNote.trim();
+    if (!text) return false;
+    return /\b\d{9,16}\b/.test(text) || /\b(nik|ktp|no\.?\s*hp|wa)\s*[:=]/i.test(text);
+  }, [conditionNote]);
+
   const coordinationMessage = useMemo(() => {
     const cleanNote = conditionNote.trim() || 'Belum ada catatan tambahan.';
     return [
@@ -721,6 +727,15 @@ export const Mission08JejaringView: React.FC<Mission08JejaringViewProps> = ({
                   placeholder="Contoh: 1 lansia butuh cek tekanan darah dan obat rutin, didampingi cucu di ruang tenang..."
                   className="w-full px-3 py-2 rounded-xl bg-[#FAF9F5] border border-[#D9D2C3] text-sm text-[#14263D] placeholder:text-[#7C8798] focus:outline-none focus:border-[#0E7490]"
                 />
+                {hasPossiblePiiWarning && (
+                  <p className="mt-2 rounded-lg bg-[#FDF2EE] border border-[#F3C5B6] px-3 py-2 text-xs font-medium text-[#9A3412] flex items-start gap-2">
+                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>
+                      Terdeteksi pola angka panjang / label identitas (NIK/HP/KTP). Sebaiknya hapus
+                      nomor pribadi penyintas sebelum menyalin pesan ke chat koordinasi.
+                    </span>
+                  </p>
+                )}
               </div>
             </div>
 

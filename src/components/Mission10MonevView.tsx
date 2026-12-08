@@ -112,18 +112,55 @@ export const Mission10MonevView: React.FC<Mission10MonevViewProps> = ({
   const [programFilter, setProgramFilter] = useState<ProgramGroupFilter>('Semua');
   const [selectedUnitId, setSelectedUnitId] = useState<string>(PROGRAM_STANDARD_UNITS[0].id);
 
-  // Tab 5: Lampiran Interaktif
+  // Tab 5: Lampiran Interaktif (tersimpan lokal non-PII)
+  const M10_DRAFT_KEY = 'quakely_m10_draft_v1';
+  const initialM10Draft = useMemo(() => {
+    try {
+      const raw = window.localStorage.getItem(M10_DRAFT_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  }, []);
+
   const [appendixTab, setAppendixTab] = useState<AppendixTab>('l1');
-  const [safetyAnswers, setSafetyAnswers] = useState<Record<number, SafetyAnswer>>({});
-  const [safetySessionCode, setSafetySessionCode] = useState('SOLVIA-B1 · Pertemuan 1 · Posko Kota');
-  const [qualityAnswers, setQualityAnswers] = useState<Record<number, QualityAnswer>>({});
+  const [safetyAnswers, setSafetyAnswers] = useState<Record<number, SafetyAnswer>>(
+    initialM10Draft.safetyAnswers ?? {}
+  );
+  const [safetySessionCode, setSafetySessionCode] = useState<string>(
+    initialM10Draft.safetySessionCode ?? 'SOLVIA-B1 · Pertemuan 1 · Posko Kota'
+  );
+  const [qualityAnswers, setQualityAnswers] = useState<Record<number, QualityAnswer>>(
+    initialM10Draft.qualityAnswers ?? {}
+  );
 
   // Lampiran 3 state
-  const [participantRatings, setParticipantRatings] = useState<Record<number, number>>({});
+  const [participantRatings, setParticipantRatings] = useState<Record<number, number>>(
+    initialM10Draft.participantRatings ?? {}
+  );
   const [helpfulNote, setHelpfulNote] = useState('');
   const [suggestionNote, setSuggestionNote] = useState('');
-  const [referralNeededFlag, setReferralNeededFlag] = useState<'tidak' | 'ada'>('tidak');
+  const [referralNeededFlag, setReferralNeededFlag] = useState<'tidak' | 'ada'>(
+    initialM10Draft.referralNeededFlag ?? 'tidak'
+  );
   const [referralCountNote, setReferralCountNote] = useState('0');
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        M10_DRAFT_KEY,
+        JSON.stringify({
+          safetyAnswers,
+          safetySessionCode,
+          qualityAnswers,
+          participantRatings,
+          referralNeededFlag,
+        })
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [safetyAnswers, safetySessionCode, qualityAnswers, participantRatings, referralNeededFlag]);
 
   // Lampiran 4 state (anonymous code-based referral note builder)
   const [refCode, setRefCode] = useState('B1-04');

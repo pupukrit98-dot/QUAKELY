@@ -36,14 +36,45 @@ import {
 
 interface Mission01SopViewProps {
   mission: MissionItem;
+  initialSopId?: string | null;
   onBackHome: () => void;
   isFavorite: boolean;
   onToggleFavorite: (missionId: string) => void;
   onOpenMissionById?: (missionId: string) => void;
 }
 
+const READINESS_STORAGE_KEY = 'quakely_m01_readiness_v1';
+
+const QUICK_SCENARIOS: { id: string; label: string; sopId: string; hint: string }[] = [
+  {
+    id: 'sc-wa',
+    label: 'Ada kabar gempa / tsunami di grup WA',
+    sopId: 'sop-1',
+    hint: 'Tahan pesan, cek BMKG/BPBD, jangan sebarkan prediksi.',
+  },
+  {
+    id: 'sc-anak',
+    label: 'Ada anak menangis atau terpisah keluarga',
+    sopId: 'sop-6',
+    hint: 'Dekati sejajar mata, temani di tempat terbuka, lapor Posko Anak.',
+  },
+  {
+    id: 'sc-panik',
+    label: 'Warga panik berat / menyebut ingin mati',
+    sopId: 'sop-4',
+    hint: 'Amankan benda berbahaya, jangan tinggalkan sedetik pun, hubungkan 119 ext. 8.',
+  },
+  {
+    id: 'sc-shift',
+    label: 'Relawan baru mulai jaga / pergantian shift',
+    sopId: 'sop-2',
+    hint: 'Lapor koordinator, kenali jalur evakuasi, bertugas berpasangan.',
+  },
+];
+
 export const Mission01SopView: React.FC<Mission01SopViewProps> = ({
   mission,
+  initialSopId,
   onBackHome,
   isFavorite,
   onToggleFavorite,
@@ -51,10 +82,36 @@ export const Mission01SopView: React.FC<Mission01SopViewProps> = ({
 }) => {
   const [comfortText, setComfortText] = useState(false);
   const [readerMode, setReaderMode] = useState<AgeReaderMode>('semua');
-  const [selectedSopId, setSelectedSopId] = useState<string>('all');
+  const [selectedSopId, setSelectedSopId] = useState<string>(initialSopId ?? 'all');
   const [showFlowDetails, setShowFlowDetails] = useState<boolean>(false);
-  const [checkedReadiness, setCheckedReadiness] = useState<string[]>([]);
+  const [checkedReadiness, setCheckedReadiness] = useState<string[]>(() => {
+    try {
+      const raw = window.localStorage.getItem(READINESS_STORAGE_KEY);
+      return raw ? (JSON.parse(raw) as string[]) : [];
+    } catch {
+      return [];
+    }
+  });
   const [copiedPhrase, setCopiedPhrase] = useState<string | null>(null);
+
+  // Interactive SOP 01 News Verifier state
+  const [hasPredictionClaim, setHasPredictionClaim] = useState<boolean | null>(null);
+  const [hasOfficialSource, setHasOfficialSource] = useState<boolean | null>(null);
+  const [confirmedWithPosko, setConfirmedWithPosko] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    if (initialSopId) {
+      setSelectedSopId(initialSopId);
+    }
+  }, [initialSopId]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(READINESS_STORAGE_KEY, JSON.stringify(checkedReadiness));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [checkedReadiness]);
 
   // Guided breathing timer (Hal. 50: tarik 4 hitungan, hembuskan 6 hitungan)
   const [breathingActive, setBreathingActive] = useState(false);
@@ -102,6 +159,31 @@ export const Mission01SopView: React.FC<Mission01SopViewProps> = ({
     if (selectedSopId === 'all') return SOP_SECTIONS;
     return SOP_SECTIONS.filter((s) => s.id === selectedSopId);
   }, [selectedSopId]);
+
+  const newsVerdict = useMemo(() => {
+    if (hasPredictionClaim === true) {
+      return {
+        status: 'HOAKS — JANGAN SEBARKAN',
+        tone: 'danger' as const,
+        desc: 'Gempa bumi tidak dapat diprediksi waktu maupun lokasinya. Segera beri tahu warga agar tidak meneruskan pesan ini dan lapor ke koordinator.',
+      };
+    }
+    if (hasPredictionClaim === false && hasOfficialSource === true && confirmedWithPosko === true) {
+      return {
+        status: 'TERKONFIRMASI RESMI',
+        tone: 'safe' as const,
+        desc: 'Informasi terverifikasi dari kanal resmi BMKG/BPBD dan posko. Sampaikan dengan bahasa sederhana dan tenang kepada pengungsi.',
+      };
+    }
+    if (hasPredictionClaim === null && hasOfficialSource === null && confirmedWithPosko === null) {
+      return null;
+    }
+    return {
+      status: 'BELUM TERKONFIRMASI — TAHAN DULU',
+      tone: 'warn' as const,
+      desc: 'Jangan bagikan pesan sebelum cocok dengan BMKG (bmkg.go.id / InfoBMKG) dan terkonfirmasi koordinator posko.',
+    };
+  }, [hasPredictionClaim, hasOfficialSource, confirmedWithPosko]);
 
   const toggleReadiness = (id: string) => {
     setCheckedReadiness((prev) =>
@@ -373,6 +455,33 @@ export const Mission01SopView: React.FC<Mission01SopViewProps> = ({
             })}
           </div>
 
+          {/* Quick Real-Life Situation Assistant */}
+          <div className="pt-4 border-t border-[#EAE5DA]">
+            <p className="text-xs font-semibold uppercase tracking-wide text-[#0E7490] mb-2.5">
+              Asisten Cepat: Situasi Apa yang Sedang Terjadi?
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+              {QUICK_SCENARIOS.map((sc) => {
+                const isSelected = selectedSopId === sc.sopId;
+                return (
+                  <button
+                    key={sc.id}
+                    type="button"
+                    onClick={() => setSelectedSopId(sc.sopId)}
+                    className={`text-left rounded-xl p-3 border transition-colors cursor-pointer ${
+                      isSelected
+                        ? 'bg-[#EFF8FA] border-[#0E7490] text-[#14263D]'
+                        : 'bg-[#FAF9F5] border-[#E4DFD3] text-[#14263D] hover:bg-[#F1EDE3]'
+                    }`}
+                  >
+                    <p className="text-xs font-bold leading-snug">{sc.label}</p>
+                    <p className="mt-1 text-[11px] text-[#526071] leading-relaxed">{sc.hint}</p>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           {/* Chapter Filter Tabs (No flipbook, clean chapter reader) */}
           <div className="pt-4 border-t border-[#EAE5DA]">
             <p className="text-xs font-semibold uppercase tracking-wide text-[#526071] mb-2.5">
@@ -579,6 +688,142 @@ export const Mission01SopView: React.FC<Mission01SopViewProps> = ({
                       </ul>
                     </div>
                   </div>
+
+                  {/* Special Interactive Verifier for SOP 01 */}
+                  {sop.id === 'sop-1' && (
+                    <div className="rounded-2xl bg-[#F4F8FB] border border-[#CFE0EC] p-5 space-y-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <h3 className="text-sm sm:text-base font-bold text-[#14263D]">
+                            Alat Uji Cepat Kabar Gempa (SOP 01)
+                          </h3>
+                          <p className={`text-[#475569] ${smallSize}`}>
+                            Jawab 3 pertanyaan ini untuk memastikan status pesan sebelum disebarkan.
+                          </p>
+                        </div>
+                        <a
+                          href="https://www.bmkg.go.id/"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0E7490] hover:bg-[#0B5D73] text-white text-xs font-semibold whitespace-nowrap shrink-0"
+                        >
+                          <span>Cek Kanal Resmi BMKG</span>
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                        <div className="rounded-xl bg-white border border-[#DCE6EE] p-3.5 space-y-2">
+                          <p className="text-xs font-semibold text-[#14263D]">
+                            1. Apakah pesan berisi ramalan jam/tanggal gempa?
+                          </p>
+                          <div className="flex gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setHasPredictionClaim(true)}
+                              className={`px-3 py-1 rounded-md text-xs font-semibold border cursor-pointer ${
+                                hasPredictionClaim === true
+                                  ? 'bg-[#9A3412] text-white border-[#9A3412]'
+                                  : 'bg-[#FAF9F5] text-[#334155] border-[#D9D2C3]'
+                              }`}
+                            >
+                              Ya
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setHasPredictionClaim(false)}
+                              className={`px-3 py-1 rounded-md text-xs font-semibold border cursor-pointer ${
+                                hasPredictionClaim === false
+                                  ? 'bg-[#0E7490] text-white border-[#0E7490]'
+                                  : 'bg-[#FAF9F5] text-[#334155] border-[#D9D2C3]'
+                              }`}
+                            >
+                              Tidak
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="rounded-xl bg-white border border-[#DCE6EE] p-3.5 space-y-2">
+                          <p className="text-xs font-semibold text-[#14263D]">
+                            2. Apakah tercantum di InfoBMKG / BPBD resmi?
+                          </p>
+                          <div className="flex gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setHasOfficialSource(true)}
+                              className={`px-3 py-1 rounded-md text-xs font-semibold border cursor-pointer ${
+                                hasOfficialSource === true
+                                  ? 'bg-[#0E7490] text-white border-[#0E7490]'
+                                  : 'bg-[#FAF9F5] text-[#334155] border-[#D9D2C3]'
+                              }`}
+                            >
+                              Ya
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setHasOfficialSource(false)}
+                              className={`px-3 py-1 rounded-md text-xs font-semibold border cursor-pointer ${
+                                hasOfficialSource === false
+                                  ? 'bg-[#9A3412] text-white border-[#9A3412]'
+                                  : 'bg-[#FAF9F5] text-[#334155] border-[#D9D2C3]'
+                              }`}
+                            >
+                              Belum / Tidak
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="rounded-xl bg-white border border-[#DCE6EE] p-3.5 space-y-2">
+                          <p className="text-xs font-semibold text-[#14263D]">
+                            3. Sudah dicocokkan dengan Koordinator Posko?
+                          </p>
+                          <div className="flex gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setConfirmedWithPosko(true)}
+                              className={`px-3 py-1 rounded-md text-xs font-semibold border cursor-pointer ${
+                                confirmedWithPosko === true
+                                  ? 'bg-[#0E7490] text-white border-[#0E7490]'
+                                  : 'bg-[#FAF9F5] text-[#334155] border-[#D9D2C3]'
+                              }`}
+                            >
+                              Sudah
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmedWithPosko(false)}
+                              className={`px-3 py-1 rounded-md text-xs font-semibold border cursor-pointer ${
+                                confirmedWithPosko === false
+                                  ? 'bg-[#9A3412] text-white border-[#9A3412]'
+                                  : 'bg-[#FAF9F5] text-[#334155] border-[#D9D2C3]'
+                              }`}
+                            >
+                              Belum
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+
+                      {newsVerdict && (
+                        <div
+                          className={`rounded-xl border p-3.5 ${
+                            newsVerdict.tone === 'safe'
+                              ? 'bg-[#F4FAF6] border-[#B7DEC4] text-[#166534]'
+                              : newsVerdict.tone === 'danger'
+                              ? 'bg-[#FDF2EE] border-[#F3C5B6] text-[#9A3412]'
+                              : 'bg-[#FFFBEB] border-[#F3D89B] text-[#78350F]'
+                          }`}
+                        >
+                          <p className="text-xs font-bold uppercase tracking-wide">
+                            Status Pesan: {newsVerdict.status}
+                          </p>
+                          <p className="mt-1 text-xs sm:text-sm leading-relaxed">
+                            {newsVerdict.desc}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                   {/* Special Warning if any */}
                   {sop.specialWarning && (
@@ -826,22 +1071,50 @@ export const Mission01SopView: React.FC<Mission01SopViewProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="text-base sm:text-lg font-bold text-[#14263D]">
-                  Cek Cepat Kesiapan &amp; Keselamatan (Mandiri)
+                  Cek Cepat Kesiapan &amp; Keselamatan (Tersimpan Lokal)
                 </h3>
                 <p className={`text-[#526071] ${smallSize}`}>
                   Centang daftar pengingat sebelum membantu atau saat berada di area posko ({checkedReadiness.length}/{READINESS_CHECKLIST.length} siap).
                 </p>
               </div>
-              {checkedReadiness.length > 0 && (
+              <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
-                  onClick={() => setCheckedReadiness([])}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#DFD9CC] bg-[#FAF9F5] hover:bg-[#F2EFE7] text-xs font-semibold text-[#14263D] cursor-pointer whitespace-nowrap shrink-0"
+                  onClick={() => {
+                    const summary = [
+                      '[RINGKASAN KESIAPAN SOP MISSION 01 — TANPA DATA PRIBADI]',
+                      `Poin Kesiapan Terpenuhi: ${checkedReadiness.length} / ${READINESS_CHECKLIST.length}`,
+                      ...READINESS_CHECKLIST.map(
+                        (item) => `- [${checkedReadiness.includes(item.id) ? 'SIAP' : 'BELUM'}] ${item.label}`
+                      ),
+                    ].join('\n');
+                    handleCopyText('readiness-summary', summary);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#14263D] hover:bg-[#1E3554] text-white text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
                 >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Reset Cek</span>
+                  {copiedPhrase === 'readiness-summary' ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-emerald-300" />
+                      <span>Ringkasan Tersalin</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5" />
+                      <span>Salin Ringkasan</span>
+                    </>
+                  )}
                 </button>
-              )}
+                {checkedReadiness.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setCheckedReadiness([])}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#DFD9CC] bg-[#FAF9F5] hover:bg-[#F2EFE7] text-xs font-semibold text-[#14263D] cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Reset Cek</span>
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className="space-y-2">

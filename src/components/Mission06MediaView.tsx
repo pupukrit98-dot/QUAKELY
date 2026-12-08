@@ -5,6 +5,7 @@ import {
   ChevronRight,
   Download,
   ExternalLink,
+  Search,
   Star,
   X,
   ZoomIn,
@@ -32,6 +33,7 @@ export function Mission06MediaView({
 }: Mission06MediaViewProps) {
   const [activeTab, setActiveTab] = useState<Mission06Tab>('p');
   const [activeGroup, setActiveGroup] = useState<string>('Semua');
+  const [mediaQuery, setMediaQuery] = useState<string>('');
   const [lightboxItem, setLightboxItem] = useState<Mission06MediaItem | null>(null);
 
   const tabItems = useMemo(
@@ -47,13 +49,18 @@ export function Mission06MediaView({
     return list;
   }, [tabItems]);
 
-  const filteredItems = useMemo(
-    () =>
-      activeGroup === 'Semua'
-        ? tabItems
-        : tabItems.filter((item) => item.group === activeGroup),
-    [tabItems, activeGroup]
-  );
+  const filteredItems = useMemo(() => {
+    const q = mediaQuery.trim().toLowerCase();
+    return tabItems.filter((item) => {
+      const matchGroup = activeGroup === 'Semua' || item.group === activeGroup;
+      if (!matchGroup) return false;
+      if (!q) return true;
+      return (
+        item.title.toLowerCase().includes(q) ||
+        item.group.toLowerCase().includes(q)
+      );
+    });
+  }, [tabItems, activeGroup, mediaQuery]);
 
   const lightboxIndex = lightboxItem
     ? filteredItems.findIndex((i) => i.id === lightboxItem.id)
@@ -176,12 +183,42 @@ export function Mission06MediaView({
             })}
           </div>
 
-          <span className="text-xs font-semibold text-[#134168] tabular-nums">
-            {filteredItems.length} media ditampilkan
-          </span>
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0 w-full sm:w-auto">
+            <div className="relative flex-1 sm:w-56">
+              <Search className="w-3.5 h-3.5 text-[#134168] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="search"
+                value={mediaQuery}
+                onChange={(e) => setMediaQuery(e.target.value)}
+                placeholder="Cari judul atau usia..."
+                aria-label="Cari media edukasi"
+                className="w-full pl-8 pr-3 py-1.5 rounded-full bg-white border-[1.5px] border-[#2ea3b8] text-xs text-[#0f2336] placeholder:text-[#5c7891] focus:outline-none focus:ring-2 focus:ring-[#2ea3b8]/40"
+              />
+            </div>
+            <span className="text-xs font-semibold text-[#134168] tabular-nums whitespace-nowrap">
+              {filteredItems.length} media ditampilkan
+            </span>
+          </div>
         </div>
 
         {/* Media Cards Grid */}
+        {filteredItems.length === 0 ? (
+          <div className="rounded-2xl bg-white border-2 border-[#b7e3ee] p-8 text-center space-y-2">
+            <p className="text-sm font-bold text-[#0f2336]">
+              Tidak ada media yang cocok dengan &ldquo;{mediaQuery}&rdquo;.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setMediaQuery('');
+                setActiveGroup('Semua');
+              }}
+              className="text-xs font-bold text-[#0E7490] hover:underline cursor-pointer"
+            >
+              Tampilkan semua media di program ini
+            </button>
+          </div>
+        ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3.5">
           {filteredItems.map((item) => (
             <button
@@ -212,6 +249,7 @@ export function Mission06MediaView({
             </button>
           ))}
         </div>
+        )}
       </div>
 
       {/* Fullscreen Lightbox Modal (#lb) */}

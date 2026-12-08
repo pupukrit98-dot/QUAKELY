@@ -116,25 +116,56 @@ export function Mission07TanggapRasaView({
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [timerRunning, setTimerRunning] = useState(false);
 
-  // Tab 4: SDM, KPI & Lembar Observer
+  // Tab 4: SDM, KPI & Lembar Observer (tersimpan lokal non-PII)
+  const M07_DRAFT_KEY = 'quakely_m07_draft_v1';
+  const initialDraft = useMemo(() => {
+    try {
+      const raw = window.localStorage.getItem(M07_DRAFT_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  }, []);
+
   const [selectedRoleId, setSelectedRoleId] = useState<string>('semua');
   const [volunteerLabel, setVolunteerLabel] = useState('');
   const [observerLabel, setObserverLabel] = useState('');
   const [groupLabel, setGroupLabel] = useState('');
-  const [observerAnswers, setObserverAnswers] = useState<Record<number, ObserverAnswer>>({});
+  const [observerAnswers, setObserverAnswers] = useState<Record<number, ObserverAnswer>>(
+    initialDraft.observerAnswers ?? {}
+  );
   const [observerNotes, setObserverNotes] = useState<Record<number, string>>({});
-  const [severeViolation, setSevereViolation] = useState(false);
+  const [severeViolation, setSevereViolation] = useState<boolean>(
+    initialDraft.severeViolation ?? false
+  );
   const [goodFeedback, setGoodFeedback] = useState('');
   const [improveFeedback, setImproveFeedback] = useState('');
   const [reflectionNotes, setReflectionNotes] = useState<Record<number, string>>({});
   const [kpiCapaian, setKpiCapaian] = useState<Record<string, string>>({});
-  const [kpiRatings, setKpiRatings] = useState<Record<string, 'Baik' | 'Cukup' | 'Kurang' | ''>>({});
+  const [kpiRatings, setKpiRatings] = useState<Record<string, 'Baik' | 'Cukup' | 'Kurang' | ''>>(
+    initialDraft.kpiRatings ?? {}
+  );
   const [kpiFollowUp, setKpiFollowUp] = useState('');
   const [copiedNotice, setCopiedNotice] = useState(false);
 
   // Tab 5: SOP Listrik Padam Checklist
-  const [checkedSteps, setCheckedSteps] = useState<Record<string, boolean>>({});
-  const [checkedGear, setCheckedGear] = useState<Record<string, boolean>>({});
+  const [checkedSteps, setCheckedSteps] = useState<Record<string, boolean>>(
+    initialDraft.checkedSteps ?? {}
+  );
+  const [checkedGear, setCheckedGear] = useState<Record<string, boolean>>(
+    initialDraft.checkedGear ?? {}
+  );
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        M07_DRAFT_KEY,
+        JSON.stringify({ observerAnswers, severeViolation, kpiRatings, checkedSteps, checkedGear })
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [observerAnswers, severeViolation, kpiRatings, checkedSteps, checkedGear]);
 
   // Tab Buku Saku Visual Reader (35 Hal)
   const [pdfPage, setPdfPage] = useState<number>(1);

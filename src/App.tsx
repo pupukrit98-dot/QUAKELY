@@ -1,8 +1,9 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   BarChart2,
   Bell,
+  BookOpen,
   ChevronDown,
   ChevronRight,
   ExternalLink,
@@ -11,6 +12,7 @@ import {
   Home,
   MapPin,
   Menu,
+  Phone,
   Search,
   Settings,
   Star,
@@ -20,8 +22,10 @@ import {
 import {
   IMPORTANT_NOTICES,
   MISSIONS,
+  TULUNGAGUNG_POSKOS,
   type MissionItem,
 } from './data/missions';
+import { EMERGENCY_HOTLINES, SOP_SECTIONS } from './data/mission01Data';
 import { PulseDivider } from './components/QuakelyArtwork';
 import { MissionIcon } from './components/MissionIcon';
 import { MissionPortalView } from './components/MissionPortalView';
@@ -67,19 +71,54 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'pengaturan', label: 'Pengaturan', icon: Settings },
 ];
 
+const PREFS_STORAGE_KEY = 'quakely_prefs_v1';
+
+interface StoredPrefs {
+  openMode?: OpenMode;
+  favoriteIds?: string[];
+  recentIds?: string[];
+  largeText?: boolean;
+}
+
+function readStoredPrefs(): StoredPrefs {
+  try {
+    const raw = window.localStorage.getItem(PREFS_STORAGE_KEY);
+    if (!raw) return {};
+    return JSON.parse(raw) as StoredPrefs;
+  } catch {
+    return {};
+  }
+}
+
 export default function App() {
+  const initialPrefs = useMemo(() => readStoredPrefs(), []);
   const [activeTab, setActiveTab] = useState<NavTab>('beranda');
   const [activeMission, setActiveMission] = useState<MissionItem | null>(null);
-  const [openMode, setOpenMode] = useState<OpenMode>('portal');
+  const [mission01FocusSop, setMission01FocusSop] = useState<string | null>(null);
+  const [openMode, setOpenMode] = useState<OpenMode>(initialPrefs.openMode ?? 'portal');
   const [searchQuery, setSearchQuery] = useState('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [noticesModalOpen, setNoticesModalOpen] = useState(false);
   const [unreadNotices, setUnreadNotices] = useState(true);
-  const [favoriteIds, setFavoriteIds] = useState<string[]>(['mission-05', 'mission-10']);
-  const [recentIds, setRecentIds] = useState<string[]>([]);
-  const [largeText, setLargeText] = useState(false);
+  const [favoriteIds, setFavoriteIds] = useState<string[]>(
+    initialPrefs.favoriteIds ?? ['mission-05', 'mission-10']
+  );
+  const [recentIds, setRecentIds] = useState<string[]>(initialPrefs.recentIds ?? []);
+  const [largeText, setLargeText] = useState<boolean>(initialPrefs.largeText ?? false);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        PREFS_STORAGE_KEY,
+        JSON.stringify({ openMode, favoriteIds, recentIds, largeText })
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [openMode, favoriteIds, recentIds, largeText]);
 
   useEffect(() => {
     document.documentElement.style.fontSize = largeText ? '18px' : '';
@@ -87,6 +126,37 @@ export default function App() {
       document.documentElement.style.fontSize = '';
     };
   }, [largeText]);
+
+  useEffect(() => {
+    const onGlobalKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isTyping =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
+
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+        return;
+      }
+      if (e.key === '/' && !isTyping) {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+        return;
+      }
+      if (e.key === 'Escape') {
+        setSearchQuery('');
+        setNotificationsOpen(false);
+        setProfileMenuOpen(false);
+        setNoticesModalOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onGlobalKeyDown);
+    return () => window.removeEventListener('keydown', onGlobalKeyDown);
+  }, []);
 
   const trimmedQuery = searchQuery.trim().toLowerCase();
 
@@ -102,16 +172,56 @@ export default function App() {
     );
   }, [trimmedQuery]);
 
+  const sopSearchResults = useMemo(() => {
+    if (!trimmedQuery) return [];
+    return SOP_SECTIONS.filter(
+      (s) =>
+        s.sopNumber.toLowerCase().includes(trimmedQuery) ||
+        s.title.toLowerCase().includes(trimmedQuery) ||
+        s.subtitle.toLowerCase().includes(trimmedQuery) ||
+        s.goal.toLowerCase().includes(trimmedQuery) ||
+        s.triggers.some((t) => t.toLowerCase().includes(trimmedQuery))
+    ).slice(0, 4);
+  }, [trimmedQuery]);
+
+  const poskoSearchResults = useMemo(() => {
+    if (!trimmedQuery) return [];
+    return TULUNGAGUNG_POSKOS.filter(
+      (p) =>
+        p.name.toLowerCase().includes(trimmedQuery) ||
+        p.kecamatan.toLowerCase().includes(trimmedQuery) ||
+        p.address.toLowerCase().includes(trimmedQuery) ||
+        p.highlights.some((h) => h.toLowerCase().includes(trimmedQuery))
+    );
+  }, [trimmedQuery]);
+
+  const hotlineSearchResults = useMemo(() => {
+    if (!trimmedQuery) return [];
+    return EMERGENCY_HOTLINES.filter(
+      (h) =>
+        h.number.toLowerCase().includes(trimmedQuery) ||
+        h.agency.toLowerCase().includes(trimmedQuery) ||
+        h.purpose.toLowerCase().includes(trimmedQuery)
+    ).slice(0, 3);
+  }, [trimmedQuery]);
+
+  const totalSearchHits =
+    searchResults.length +
+    sopSearchResults.length +
+    poskoSearchResults.length +
+    hotlineSearchResults.length;
+
   const recordRecent = (missionId: string) => {
     setRecentIds((prev) => [missionId, ...prev.filter((id) => id !== missionId)].slice(0, 6));
   };
 
-  const handleOpenMission = (mission: MissionItem) => {
+  const handleOpenMission = (mission: MissionItem, sopId?: string) => {
     recordRecent(mission.id);
     setSearchQuery('');
     setNotificationsOpen(false);
     setProfileMenuOpen(false);
     setNoticesModalOpen(false);
+    setMission01FocusSop(sopId ?? null);
 
     if (
       openMode === 'newtab' &&
@@ -277,41 +387,155 @@ export default function App() {
               <div className="relative flex-1 max-w-xl">
                 <Search className="w-4 h-4 text-sky-100/90 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
+                  ref={searchInputRef}
                   type="search"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Cari layanan, informasi, atau bantuan..."
-                  aria-label="Cari layanan, informasi, atau bantuan"
+                  placeholder="Cari layanan, SOP, posko, atau nomor darurat... (Tekan /)"
+                  aria-label="Cari layanan, SOP, posko, atau nomor darurat"
                   className="w-full pl-11 pr-4 py-2 rounded-full bg-[#13294B]/70 backdrop-blur-md border border-sky-200/35 text-sm text-white placeholder:text-slate-200/80 focus:outline-none focus:border-sky-300 focus:bg-[#173668]/90 transition-colors"
                 />
 
                 {trimmedQuery.length > 0 && (
                   <div className="absolute left-0 right-0 mt-2 rounded-2xl bg-[#0D2144] border border-sky-300/25 shadow-2xl overflow-hidden z-50">
-                    {searchResults.length > 0 ? (
-                      <div className="p-2 max-h-80 overflow-y-auto divide-y divide-white/5">
-                        {searchResults.map((m) => (
-                          <button
-                            key={m.id}
-                            type="button"
-                            onClick={() => handleOpenMission(m)}
-                            className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-white/10 text-left transition-colors cursor-pointer"
-                          >
-                            <div className="w-9 h-9 rounded-lg bg-sky-100 text-[#0B2247] flex items-center justify-center shrink-0">
-                              <MissionIcon iconKey={m.iconKey} className="w-4 h-4" />
+                    {totalSearchHits > 0 ? (
+                      <div className="p-2 max-h-96 overflow-y-auto space-y-2">
+                        {searchResults.length > 0 && (
+                          <div>
+                            <p className="px-2.5 pt-1 pb-1 text-[10px] font-bold uppercase tracking-wider text-sky-300">
+                              Portal Misi &amp; Layanan
+                            </p>
+                            <div className="divide-y divide-white/5">
+                              {searchResults.map((m) => (
+                                <button
+                                  key={m.id}
+                                  type="button"
+                                  onClick={() => handleOpenMission(m)}
+                                  className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-white/10 text-left transition-colors cursor-pointer"
+                                >
+                                  <div className="w-9 h-9 rounded-lg bg-sky-100 text-[#0B2247] flex items-center justify-center shrink-0">
+                                    <MissionIcon iconKey={m.iconKey} className="w-4 h-4" />
+                                  </div>
+                                  <div className="min-w-0 flex-1">
+                                    <p className="text-xs text-sky-300 font-medium">
+                                      {m.groupLabel} · {m.code}
+                                    </p>
+                                    <p className="text-sm font-semibold text-white truncate">
+                                      {m.title}
+                                    </p>
+                                  </div>
+                                  <ChevronRight className="w-4 h-4 text-sky-300 shrink-0" />
+                                </button>
+                              ))}
                             </div>
-                            <div className="min-w-0 flex-1">
-                              <p className="text-xs text-sky-300 font-medium">
-                                {m.groupLabel} · {m.code}
-                              </p>
-                              <p className="text-sm font-semibold text-white truncate">{m.title}</p>
+                          </div>
+                        )}
+
+                        {sopSearchResults.length > 0 && (
+                          <div className="pt-1 border-t border-white/10">
+                            <p className="px-2.5 pt-1 pb-1 text-[10px] font-bold uppercase tracking-wider text-sky-300">
+                              Bab SOP (Mission 01)
+                            </p>
+                            <div className="divide-y divide-white/5">
+                              {sopSearchResults.map((sop) => (
+                                <button
+                                  key={sop.id}
+                                  type="button"
+                                  onClick={() => {
+                                    const m1 = MISSIONS.find((item) => item.id === 'mission-01');
+                                    if (m1) handleOpenMission(m1, sop.id);
+                                  }}
+                                  className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-white/10 text-left transition-colors cursor-pointer"
+                                >
+                                  <div className="w-9 h-9 rounded-lg bg-sky-500/20 text-sky-200 flex items-center justify-center shrink-0">
+                                    <BookOpen className="w-4 h-4" />
+                                  </div>
+                                  <div className="min-w-0 flex-1">
+                                    <p className="text-xs text-sky-300 font-medium">
+                                      {sop.sopNumber} · {sop.subtitle}
+                                    </p>
+                                    <p className="text-sm font-semibold text-white truncate">
+                                      {sop.title}
+                                    </p>
+                                  </div>
+                                  <ChevronRight className="w-4 h-4 text-sky-300 shrink-0" />
+                                </button>
+                              ))}
                             </div>
-                            <ChevronRight className="w-4 h-4 text-sky-300 shrink-0" />
-                          </button>
-                        ))}
+                          </div>
+                        )}
+
+                        {poskoSearchResults.length > 0 && (
+                          <div className="pt-1 border-t border-white/10">
+                            <p className="px-2.5 pt-1 pb-1 text-[10px] font-bold uppercase tracking-wider text-sky-300">
+                              Posko Tulungagung
+                            </p>
+                            <div className="divide-y divide-white/5">
+                              {poskoSearchResults.map((posko) => (
+                                <button
+                                  key={posko.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setSearchQuery('');
+                                    handleSelectNav('direktori');
+                                  }}
+                                  className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-white/10 text-left transition-colors cursor-pointer"
+                                >
+                                  <div className="w-9 h-9 rounded-lg bg-emerald-500/20 text-emerald-200 flex items-center justify-center shrink-0">
+                                    <MapPin className="w-4 h-4" />
+                                  </div>
+                                  <div className="min-w-0 flex-1">
+                                    <p className="text-xs text-emerald-300 font-medium">
+                                      {posko.kecamatan} · {posko.status}
+                                    </p>
+                                    <p className="text-sm font-semibold text-white truncate">
+                                      {posko.name}
+                                    </p>
+                                  </div>
+                                  <ChevronRight className="w-4 h-4 text-sky-300 shrink-0" />
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {hotlineSearchResults.length > 0 && (
+                          <div className="pt-1 border-t border-white/10">
+                            <p className="px-2.5 pt-1 pb-1 text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                              Nomor Darurat Resmi
+                            </p>
+                            <div className="divide-y divide-white/5">
+                              {hotlineSearchResults.map((hotline) => (
+                                <button
+                                  key={hotline.number}
+                                  type="button"
+                                  onClick={() => {
+                                    setSearchQuery('');
+                                    handleSelectNav('direktori');
+                                  }}
+                                  className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-white/10 text-left transition-colors cursor-pointer"
+                                >
+                                  <div className="w-9 h-9 rounded-lg bg-amber-500/20 text-amber-200 flex items-center justify-center shrink-0">
+                                    <Phone className="w-4 h-4" />
+                                  </div>
+                                  <div className="min-w-0 flex-1">
+                                    <p className="text-xs text-amber-300 font-bold tabular-nums">
+                                      {hotline.number} · {hotline.agency}
+                                    </p>
+                                    <p className="text-xs text-slate-200 truncate">
+                                      {hotline.purpose}
+                                    </p>
+                                  </div>
+                                  <ChevronRight className="w-4 h-4 text-sky-300 shrink-0" />
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
                       </div>
                     ) : (
                       <div className="p-4 text-center text-xs text-slate-300">
-                        Tidak ada layanan yang cocok dengan &ldquo;{searchQuery}&rdquo;.
+                        Tidak ada layanan, SOP, posko, atau kontak yang cocok dengan &ldquo;{searchQuery}&rdquo;.
                       </div>
                     )}
                   </div>
@@ -471,6 +695,7 @@ export default function App() {
                 {activeMission.id === 'mission-01' ? (
                   <Mission01SopView
                     mission={activeMission}
+                    initialSopId={mission01FocusSop}
                     onBackHome={() => setActiveMission(null)}
                     isFavorite={favoriteIds.includes(activeMission.id)}
                     onToggleFavorite={handleToggleFavorite}
@@ -703,6 +928,25 @@ export default function App() {
                   onOpenMission={handleOpenMission}
                   onNavigateTab={handleSelectNav}
                   onOpenNoticesModal={() => setNoticesModalOpen(true)}
+                  largeText={largeText}
+                  onToggleLargeText={() => setLargeText((v) => !v)}
+                  onResetAllLocalData={() => {
+                    setFavoriteIds(['mission-05', 'mission-10']);
+                    setRecentIds([]);
+                    setOpenMode('portal');
+                    setLargeText(false);
+                    try {
+                      [
+                        'quakely_prefs_v1',
+                        'quakely_m01_readiness_v1',
+                        'quakely_m02_selfcare_v1',
+                        'quakely_m07_draft_v1',
+                        'quakely_m10_draft_v1',
+                      ].forEach((k) => window.localStorage.removeItem(k));
+                    } catch {
+                      // Ignore
+                    }
+                  }}
                 />
               </div>
             )}

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
@@ -31,6 +31,45 @@ interface Mission02PanduanViewProps {
   onOpenReferralGuide?: () => void;
 }
 
+const SELFCARE_STORAGE_KEY = 'quakely_m02_selfcare_v1';
+
+const SCRIPT_SITUATIONS: {
+  id: string;
+  label: string;
+  opening: string;
+  comfort: string;
+  nextStep: string;
+}[] = [
+  {
+    id: 'tiba',
+    label: 'Baru Tiba di Posko',
+    opening: 'Selamat datang, nama saya relawan pendamping posko. Tempat ini aman untuk beristirahat sejenak.',
+    comfort: 'Tidak perlu terburu-buru bercerita. Ambil waktu untuk duduk nyaman dan minum air dulu.',
+    nextStep: 'Apakah ada kebutuhan paling mendesak sekarang, seperti air minum, selimut, atau mencari keluarga?',
+  },
+  {
+    id: 'gemetar',
+    label: 'Menangis / Gemetar Hebat',
+    opening: 'Saya ada di sebelah Bapak/Ibu sekarang. Anda tidak sendirian di sini.',
+    comfort: 'Menangis atau gemetar setelah guncangan adalah reaksi wajar tubuh setelah kaget.',
+    nextStep: 'Mari kita tarik napas pelan bersama, lalu sebutkan 3 benda berwarna netral yang terlihat di sekitar kita.',
+  },
+  {
+    id: 'anak',
+    label: 'Anak Ketakutan / Menempel',
+    opening: 'Halo Adik, Kakak duduk sejajar ya supaya kita bisa ngobrol pelan dan aman.',
+    comfort: 'Kakak temani di tenda terbuka ini, kamu aman sekarang dan boleh pegang benda hangat atau menggambar.',
+    nextStep: 'Mau pilih minum air hangat dulu, atau kita cek sama-sama ke Posko Ramah Anak?',
+  },
+  {
+    id: 'rujuk',
+    label: 'Perlu Rujukan Medis / Psikolog',
+    opening: 'Terima kasih sudah berbagi cerita sejauh yang nyaman bagi Anda.',
+    comfort: 'Untuk keluhan fisik atau rasa cemas yang berat ini, ada petugas kesehatan yang lebih ahli membantu.',
+    nextStep: 'Apakah Bapak/Ibu bersedia bila saya temani menuju layanan kesehatan atau konsultasi SEJIWA 119 ext. 8?',
+  },
+];
+
 export const Mission02PanduanView: React.FC<Mission02PanduanViewProps> = ({
   mission,
   onBackHome,
@@ -41,9 +80,30 @@ export const Mission02PanduanView: React.FC<Mission02PanduanViewProps> = ({
   const [comfortText, setComfortText] = useState(false);
   const [activeStepIndex, setActiveStepIndex] = useState(0);
   const [activeAgeKey, setActiveAgeKey] = useState<AgeAudienceKey>('anak');
+  const [activeScriptId, setActiveScriptId] = useState<string>(SCRIPT_SITUATIONS[0].id);
   const [groundingIndex, setGroundingIndex] = useState(0);
-  const [checkedSelfCare, setCheckedSelfCare] = useState<string[]>([]);
+  const [checkedSelfCare, setCheckedSelfCare] = useState<string[]>(() => {
+    try {
+      const raw = window.localStorage.getItem(SELFCARE_STORAGE_KEY);
+      return raw ? (JSON.parse(raw) as string[]) : [];
+    } catch {
+      return [];
+    }
+  });
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(SELFCARE_STORAGE_KEY, JSON.stringify(checkedSelfCare));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [checkedSelfCare]);
+
+  const activeScript = useMemo(
+    () => SCRIPT_SITUATIONS.find((s) => s.id === activeScriptId) ?? SCRIPT_SITUATIONS[0],
+    [activeScriptId]
+  );
 
   const activeStep = PRACTICE_STEPS[activeStepIndex] ?? PRACTICE_STEPS[0];
 
@@ -578,6 +638,83 @@ export const Mission02PanduanView: React.FC<Mission02PanduanViewProps> = ({
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               )}
+            </div>
+          </div>
+
+          {/* Interactive Rapid Accompaniment Script Composer */}
+          <div className="bg-white rounded-2xl border border-[#E5DFD3] p-5 sm:p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#ECE7DC]">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wide text-[#0E7490]">
+                  Alat Bantu Praktik Cepat
+                </p>
+                <h3 className="text-base sm:text-lg font-bold text-[#14263D] mt-0.5">
+                  Penyusun Kalimat Pendampingan Sesuai Situasi
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  handleCopy(
+                    `script-${activeScript.id}`,
+                    `${activeScript.opening}\n${activeScript.comfort}\n${activeScript.nextStep}`
+                  )
+                }
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#14263D] hover:bg-[#1E3554] text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                {copiedKey === `script-${activeScript.id}` ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-emerald-300" />
+                    <span>Skrip Tersalin</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5" />
+                    <span>Salin 1 Paket Kalimat</span>
+                  </>
+                )}
+              </button>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              {SCRIPT_SITUATIONS.map((sit) => {
+                const isSelected = sit.id === activeScript.id;
+                return (
+                  <button
+                    key={sit.id}
+                    type="button"
+                    onClick={() => setActiveScriptId(sit.id)}
+                    className={`px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                      isSelected
+                        ? 'bg-[#0E7490] border-[#0E7490] text-white'
+                        : 'bg-[#FAF9F5] border-[#DFD9CC] text-[#14263D] hover:bg-[#F1EDE3]'
+                    }`}
+                  >
+                    {sit.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+              <div className="rounded-xl bg-[#FAF9F5] border border-[#E5DFD3] p-4 space-y-1">
+                <p className="text-xs font-bold text-[#0E7490]">1. Sapaan Aman</p>
+                <p className={`${proseSizeClass} italic text-[#14263D] leading-relaxed`}>
+                  &ldquo;{activeScript.opening}&rdquo;
+                </p>
+              </div>
+              <div className="rounded-xl bg-[#FAF9F5] border border-[#E5DFD3] p-4 space-y-1">
+                <p className="text-xs font-bold text-[#0E7490]">2. Validasi Hangat</p>
+                <p className={`${proseSizeClass} italic text-[#14263D] leading-relaxed`}>
+                  &ldquo;{activeScript.comfort}&rdquo;
+                </p>
+              </div>
+              <div className="rounded-xl bg-[#FAF9F5] border border-[#E5DFD3] p-4 space-y-1">
+                <p className="text-xs font-bold text-[#0E7490]">3. Tindak Lanjut Praktis</p>
+                <p className={`${proseSizeClass} italic text-[#14263D] leading-relaxed`}>
+                  &ldquo;{activeScript.nextStep}&rdquo;
+                </p>
+              </div>
             </div>
           </div>
         </section>

@@ -1,8 +1,11 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ArrowRight,
+  Check,
   CheckCircle2,
   Clock,
+  Copy,
+  Download,
   ExternalLink,
   FolderKanban,
   LifeBuoy,
@@ -10,6 +13,7 @@ import {
   MapPin,
   Phone,
   RotateCcw,
+  Search,
   ShieldCheck,
   SlidersHorizontal,
   Star,
@@ -42,6 +46,9 @@ interface SubViewProps {
     tab: 'dashboard' | 'layanan' | 'katalog' | 'monitoring' | 'direktori' | 'pengaturan'
   ) => void;
   onOpenNoticesModal: () => void;
+  largeText?: boolean;
+  onToggleLargeText?: () => void;
+  onResetAllLocalData?: () => void;
 }
 
 export function DashboardAnalyticsView({
@@ -382,11 +389,42 @@ export function ToolkitCatalogView({ missions, onOpenMission }: SubViewProps) {
   );
 }
 
+type AgeFilter = 'semua' | 'anak' | 'ortu' | 'lansia';
+
 export function MonitoringView({ missions, onOpenMission, onOpenNoticesModal }: SubViewProps) {
+  const [ageFilter, setAgeFilter] = useState<AgeFilter>('semua');
   const monevMission = missions.find((m) => m.id === 'mission-10');
   const careMapMission = missions.find((m) => m.id === 'mission-05');
 
-  const grandTotal = TULUNGAGUNG_POSKOS.reduce((s, p) => s + p.totalActivities, 0);
+  const grandTotal = TULUNGAGUNG_POSKOS.reduce((s, p) => {
+    if (ageFilter === 'anak') return s + p.childrenActivities;
+    if (ageFilter === 'ortu') return s + p.parentActivities;
+    if (ageFilter === 'lansia') return s + p.elderlyActivities;
+    return s + p.totalActivities;
+  }, 0);
+
+  const handleExportAggregateCsv = () => {
+    const header = ['Kecamatan', 'Posko', 'Status', 'Anak-Anak', 'Orang Tua', 'Lansia', 'Total'];
+    const rows = TULUNGAGUNG_POSKOS.map((p) => [
+      `"${p.kecamatan}"`,
+      `"${p.name}"`,
+      `"${p.status}"`,
+      p.childrenActivities,
+      p.parentActivities,
+      p.elderlyActivities,
+      p.totalActivities,
+    ]);
+    const csv = [header.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'rekap-agregat-posko-tulungagung.csv';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
 
   return (
     <div className="space-y-5">
@@ -405,11 +443,19 @@ export function MonitoringView({ missions, onOpenMission, onOpenNoticesModal }: 
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleExportAggregateCsv}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>Unduh Rekap CSV</span>
+          </button>
           {careMapMission && (
             <button
               type="button"
               onClick={() => onOpenMission(careMapMission)}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white text-xs font-semibold transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               <span>Peta Asesmen (Misi 05)</span>
             </button>
@@ -418,7 +464,7 @@ export function MonitoringView({ missions, onOpenMission, onOpenNoticesModal }: 
             <button
               type="button"
               onClick={() => onOpenMission(monevMission)}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-bold transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               <span>Buka Portal Misi 10</span>
               <ArrowRight className="w-4 h-4" />
@@ -429,13 +475,39 @@ export function MonitoringView({ missions, onOpenMission, onOpenNoticesModal }: 
 
       {/* Aggregate Table Across 3 Tulungagung Poskos */}
       <div className="rounded-2xl bg-[#0D2144]/85 border border-sky-300/20 p-5 backdrop-blur-md overflow-x-auto">
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-          <h2 className="text-base font-bold text-white">
-            Rekapitulasi Agregat Kegiatan Psikososial (Data Fiktif)
-          </h2>
-          <span className="text-xs font-medium text-emerald-300">
-            Total Gabungan: <strong className="font-mono tabular-nums">{grandTotal}</strong> kegiatan
-          </span>
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 className="text-base font-bold text-white">
+              Rekapitulasi Agregat Kegiatan Psikososial (Data Fiktif)
+            </h2>
+            <p className="text-xs font-medium text-emerald-300 mt-0.5">
+              Total Fokus Saat Ini: <strong className="font-mono tabular-nums">{grandTotal}</strong> kegiatan
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1 bg-[#08162E]/80 p-1 rounded-xl border border-sky-300/15">
+            {(
+              [
+                { id: 'semua', label: 'Semua Usia' },
+                { id: 'anak', label: 'Anak-Anak' },
+                { id: 'ortu', label: 'Orang Tua' },
+                { id: 'lansia', label: 'Lansia' },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setAgeFilter(opt.id)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  ageFilter === opt.id
+                    ? 'bg-sky-500 text-slate-950 font-semibold'
+                    : 'text-slate-300 hover:text-white hover:bg-white/5'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         <table className="w-full text-left border-collapse min-w-[640px]">
@@ -443,9 +515,9 @@ export function MonitoringView({ missions, onOpenMission, onOpenNoticesModal }: 
             <tr className="border-b border-sky-300/20 text-xs text-sky-200">
               <th className="py-2.5 pr-4 font-semibold">Kecamatan &amp; Posko</th>
               <th className="py-2.5 px-3 font-semibold">Status Layanan</th>
-              <th className="py-2.5 px-3 font-semibold text-right">Anak-Anak</th>
-              <th className="py-2.5 px-3 font-semibold text-right">Orang Tua</th>
-              <th className="py-2.5 px-3 font-semibold text-right">Lansia</th>
+              <th className={`py-2.5 px-3 font-semibold text-right ${ageFilter === 'anak' ? 'text-sky-300 underline' : ''}`}>Anak-Anak</th>
+              <th className={`py-2.5 px-3 font-semibold text-right ${ageFilter === 'ortu' ? 'text-sky-300 underline' : ''}`}>Orang Tua</th>
+              <th className={`py-2.5 px-3 font-semibold text-right ${ageFilter === 'lansia' ? 'text-sky-300 underline' : ''}`}>Lansia</th>
               <th className="py-2.5 pl-3 font-semibold text-right">Jumlah Total</th>
             </tr>
           </thead>
@@ -468,13 +540,13 @@ export function MonitoringView({ missions, onOpenMission, onOpenNoticesModal }: 
                       <span>{posko.status}</span>
                     </span>
                   </td>
-                  <td className="py-3 px-3 text-right font-mono tabular-nums text-slate-100">
+                  <td className={`py-3 px-3 text-right font-mono tabular-nums ${ageFilter === 'anak' ? 'text-sky-300 font-bold' : 'text-slate-100'}`}>
                     {posko.childrenActivities}
                   </td>
-                  <td className="py-3 px-3 text-right font-mono tabular-nums text-slate-100">
+                  <td className={`py-3 px-3 text-right font-mono tabular-nums ${ageFilter === 'ortu' ? 'text-sky-300 font-bold' : 'text-slate-100'}`}>
                     {posko.parentActivities}
                   </td>
-                  <td className="py-3 px-3 text-right font-mono tabular-nums text-slate-100">
+                  <td className={`py-3 px-3 text-right font-mono tabular-nums ${ageFilter === 'lansia' ? 'text-sky-300 font-bold' : 'text-slate-100'}`}>
                     {posko.elderlyActivities}
                   </td>
                   <td className="py-3 pl-3 text-right font-mono tabular-nums font-bold text-sky-300">
@@ -538,119 +610,241 @@ export function MonitoringView({ missions, onOpenMission, onOpenNoticesModal }: 
 }
 
 export function HelpDirectoryView({ missions, onOpenMission }: SubViewProps) {
+  const [dirQuery, setDirQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'Semua' | 'Buka & Melayani' | 'Siaga Terjadwal'>('Semua');
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
   const networkMission = missions.find((m) => m.id === 'mission-08');
   const assessmentMission = missions.find((m) => m.id === 'mission-05');
 
+  const q = dirQuery.trim().toLowerCase();
+
+  const filteredPoskos = useMemo(() => {
+    return TULUNGAGUNG_POSKOS.filter((p) => {
+      const matchStatus = statusFilter === 'Semua' || p.status === statusFilter;
+      if (!matchStatus) return false;
+      if (!q) return true;
+      return (
+        p.name.toLowerCase().includes(q) ||
+        p.kecamatan.toLowerCase().includes(q) ||
+        p.address.toLowerCase().includes(q) ||
+        p.highlights.some((h) => h.toLowerCase().includes(q))
+      );
+    });
+  }, [q, statusFilter]);
+
+  const filteredContacts = useMemo(() => {
+    if (!q) return EMERGENCY_CONTACTS;
+    return EMERGENCY_CONTACTS.filter(
+      (c) =>
+        c.name.toLowerCase().includes(q) ||
+        c.number.toLowerCase().includes(q) ||
+        c.desc.toLowerCase().includes(q)
+    );
+  }, [q]);
+
+  const handleCopy = async (key: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedKey(key);
+      window.setTimeout(() => setCopiedKey((c) => (c === key ? null : c)), 2000);
+    } catch {
+      setCopiedKey(null);
+    }
+  };
+
   return (
     <div className="space-y-5">
-      <div className="rounded-2xl bg-[#0D2144]/85 border border-sky-300/20 p-5 backdrop-blur-md flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2 text-sky-300 text-xs font-medium">
-            <LifeBuoy className="w-4 h-4" />
-            <span>Direktori Bantuan · Kabupaten Tulungagung &amp; Nasional</span>
+      <div className="rounded-2xl bg-[#0D2144]/85 border border-sky-300/20 p-5 backdrop-blur-md space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2 text-sky-300 text-xs font-medium">
+              <LifeBuoy className="w-4 h-4" />
+              <span>Direktori Bantuan · Kabupaten Tulungagung &amp; Nasional</span>
+            </div>
+            <h1 className="text-xl sm:text-2xl font-bold text-white mt-1">
+              Lokasi 3 Posko Tulungagung &amp; Nomor Bantuan Darurat
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-200 mt-1">
+              Daftar tempat layanan terdekat yang aman untuk anak-anak, orang tua, dan lansia tanpa perlu khawatir soal kerahasiaan data pribadi.
+            </p>
           </div>
-          <h1 className="text-xl sm:text-2xl font-bold text-white mt-1">
-            Lokasi 3 Posko Tulungagung &amp; Nomor Bantuan Darurat
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-200 mt-1">
-            Daftar tempat layanan terdekat yang aman untuk anak-anak, orang tua, dan lansia tanpa perlu khawatir soal kerahasiaan data pribadi.
-          </p>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {assessmentMission && (
+              <button
+                type="button"
+                onClick={() => onOpenMission(assessmentMission)}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <span>Care Map (Misi 05)</span>
+              </button>
+            )}
+            {networkMission && (
+              <button
+                type="button"
+                onClick={() => onOpenMission(networkMission)}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <span>Jejaring &amp; Rujukan (Misi 08)</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            )}
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {assessmentMission && (
-            <button
-              type="button"
-              onClick={() => onOpenMission(assessmentMission)}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white text-xs font-semibold transition-colors cursor-pointer"
-            >
-              <span>Care Map (Misi 05)</span>
-            </button>
-          )}
-          {networkMission && (
-            <button
-              type="button"
-              onClick={() => onOpenMission(networkMission)}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-bold transition-colors cursor-pointer"
-            >
-              <span>Jejaring &amp; Rujukan (Misi 08)</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          )}
+        {/* Search & Status Filter */}
+        <div className="pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
+          <div className="relative flex-1 min-w-[220px] max-w-md">
+            <Search className="w-4 h-4 text-sky-200 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="search"
+              value={dirQuery}
+              onChange={(e) => setDirQuery(e.target.value)}
+              placeholder="Cari posko, kecamatan, fasilitas, atau nomor..."
+              aria-label="Cari posko atau nomor bantuan"
+              className="w-full pl-10 pr-3.5 py-2 rounded-xl bg-[#08162E]/80 border border-sky-300/20 text-xs sm:text-sm text-white placeholder:text-slate-400 focus:outline-none focus:border-sky-400"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1 bg-[#08162E]/80 p-1 rounded-xl border border-sky-300/15">
+            {(['Semua', 'Buka & Melayani', 'Siaga Terjadwal'] as const).map((status) => (
+              <button
+                key={status}
+                type="button"
+                onClick={() => setStatusFilter(status)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  statusFilter === status
+                    ? 'bg-sky-500 text-slate-950 font-semibold'
+                    : 'text-slate-300 hover:text-white hover:bg-white/5'
+                }`}
+              >
+                {status}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
       {/* 3 Posko Tulungagung Directory Cards */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        {TULUNGAGUNG_POSKOS.map((posko) => {
-          const isOpen = posko.status === 'Buka & Melayani';
+      {filteredPoskos.length > 0 ? (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          {filteredPoskos.map((posko) => {
+            const isOpen = posko.status === 'Buka & Melayani';
+            const copied = copiedKey === posko.id;
+            return (
+              <div
+                key={posko.id}
+                className="rounded-2xl bg-gradient-to-br from-[#F4F8FF] to-[#DFECFE] text-[#0B2247] p-5 flex flex-col justify-between"
+              >
+                <div>
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="text-xs font-bold text-sky-800">{posko.kecamatan}</p>
+                      <h2 className="text-base font-bold mt-0.5">{posko.name}</h2>
+                    </div>
+                    <span
+                      className={`inline-flex items-center gap-1 text-xs font-bold whitespace-nowrap shrink-0 ${
+                        isOpen ? 'text-emerald-700' : 'text-amber-700'
+                      }`}
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                      <span>{posko.status}</span>
+                    </span>
+                  </div>
+
+                  <div className="mt-3 space-y-1.5 text-xs text-slate-700">
+                    <p className="flex items-start gap-2">
+                      <MapPin className="w-4 h-4 text-[#0B2247] shrink-0 mt-0.5" />
+                      <span>{posko.address}</span>
+                    </p>
+                    <p className="flex items-center gap-2">
+                      <Clock className="w-4 h-4 text-[#0B2247] shrink-0" />
+                      <span>{posko.hours}</span>
+                    </p>
+                  </div>
+
+                  <p className="text-xs text-slate-700 mt-3 leading-relaxed">{posko.friendlyNote}</p>
+                </div>
+
+                <div className="mt-4 pt-3 border-t border-slate-300/70 space-y-2.5">
+                  <div className="flex flex-wrap gap-2 text-[11px] font-semibold text-[#0B2247]">
+                    {posko.highlights.map((hl, idx) => (
+                      <React.Fragment key={hl}>
+                        {idx > 0 && <span aria-hidden="true">·</span>}
+                        <span>{hl}</span>
+                      </React.Fragment>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleCopy(posko.id, `${posko.name} — ${posko.address}`)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/85 hover:bg-white border border-slate-300 text-xs font-semibold text-[#0B2247] cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    {copied ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-emerald-700" />
+                        <span>Alamat Tersalin</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5" />
+                        <span>Salin Alamat Posko</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="rounded-2xl bg-[#0D2144]/85 border border-sky-300/20 p-6 text-center text-xs text-slate-300">
+          Tidak ada posko yang cocok dengan filter saat ini.
+        </div>
+      )}
+
+      {/* National Emergency Contacts */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {filteredContacts.map((contact) => {
+          const copied = copiedKey === contact.name;
           return (
             <div
-              key={posko.id}
-              className="rounded-2xl bg-gradient-to-br from-[#F4F8FF] to-[#DFECFE] text-[#0B2247] p-5 flex flex-col justify-between"
+              key={contact.name}
+              className="rounded-2xl bg-[#0D2144]/85 border border-sky-300/20 text-white p-5 flex items-start gap-4"
             >
-              <div>
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <p className="text-xs font-bold text-sky-800">{posko.kecamatan}</p>
-                    <h2 className="text-base font-bold mt-0.5">{posko.name}</h2>
-                  </div>
-                  <span
-                    className={`inline-flex items-center gap-1 text-xs font-bold ${
-                      isOpen ? 'text-emerald-700' : 'text-amber-700'
-                    }`}
-                  >
-                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                    <span>{posko.status}</span>
-                  </span>
-                </div>
-
-                <div className="mt-3 space-y-1.5 text-xs text-slate-700">
-                  <p className="flex items-start gap-2">
-                    <MapPin className="w-4 h-4 text-[#0B2247] shrink-0 mt-0.5" />
-                    <span>{posko.address}</span>
-                  </p>
-                  <p className="flex items-center gap-2">
-                    <Clock className="w-4 h-4 text-[#0B2247] shrink-0" />
-                    <span>{posko.hours}</span>
-                  </p>
-                </div>
-
-                <p className="text-xs text-slate-700 mt-3 leading-relaxed">{posko.friendlyNote}</p>
+              <div className="w-11 h-11 rounded-xl bg-sky-100 text-[#0B2247] flex items-center justify-center shrink-0">
+                <Phone className="w-5 h-5" />
               </div>
-
-              <div className="mt-4 pt-3 border-t border-slate-300/70 flex flex-wrap gap-2 text-[11px] font-semibold text-[#0B2247]">
-                {posko.highlights.map((hl, idx) => (
-                  <React.Fragment key={hl}>
-                    {idx > 0 && <span aria-hidden="true">·</span>}
-                    <span>{hl}</span>
-                  </React.Fragment>
-                ))}
+              <div className="min-w-0 flex-1">
+                <h2 className="text-base font-bold text-white">{contact.name}</h2>
+                <p className="text-lg font-extrabold text-sky-300 font-mono tabular-nums mt-0.5">
+                  {contact.number}
+                </p>
+                <p className="text-xs text-slate-300 mt-1.5 leading-relaxed">{contact.desc}</p>
+                <div className="mt-3 flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleCopy(contact.name, `${contact.name}: ${contact.number}`)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-semibold text-white cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    {copied ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-emerald-300" />
+                        <span>Nomor Tersalin</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5" />
+                        <span>Salin Nomor</span>
+                      </>
+                    )}
+                  </button>
+                </div>
               </div>
             </div>
           );
         })}
-      </div>
-
-      {/* National Emergency Contacts */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        {EMERGENCY_CONTACTS.map((contact) => (
-          <div
-            key={contact.name}
-            className="rounded-2xl bg-[#0D2144]/85 border border-sky-300/20 text-white p-5 flex items-start gap-4"
-          >
-            <div className="w-11 h-11 rounded-xl bg-sky-100 text-[#0B2247] flex items-center justify-center shrink-0">
-              <Phone className="w-5 h-5" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <h2 className="text-base font-bold text-white">{contact.name}</h2>
-              <p className="text-lg font-extrabold text-sky-300 font-mono tabular-nums mt-0.5">
-                {contact.number}
-              </p>
-              <p className="text-xs text-slate-300 mt-1.5 leading-relaxed">{contact.desc}</p>
-            </div>
-          </div>
-        ))}
       </div>
     </div>
   );
@@ -662,7 +856,12 @@ export function SettingsView({
   favoriteIds,
   recentIds,
   onClearRecent,
+  largeText,
+  onToggleLargeText,
+  onResetAllLocalData,
 }: SubViewProps) {
+  const [resetDone, setResetDone] = useState(false);
+
   return (
     <div className="space-y-5 max-w-3xl">
       <div className="rounded-2xl bg-[#0D2144]/85 border border-sky-300/20 p-5 backdrop-blur-md">
@@ -671,13 +870,37 @@ export function SettingsView({
           <span>Pengaturan Portal</span>
         </div>
         <h1 className="text-xl sm:text-2xl font-bold text-white mt-1">
-          Preferensi Akses &amp; Navigasi
+          Preferensi Akses, Tampilan &amp; Navigasi
         </h1>
         <p className="text-xs sm:text-sm text-slate-300 mt-1">
-          Atur cara membuka halaman web Mission 01–10 saat Anda menekan kartu layanan di Beranda.
+          Semua preferensi tersimpan aman di perangkat Anda tanpa mencatat identitas pribadi.
         </p>
 
         <div className="mt-5 space-y-3">
+          {onToggleLargeText && (
+            <button
+              type="button"
+              onClick={onToggleLargeText}
+              className={`w-full text-left p-4 rounded-xl border transition-colors cursor-pointer flex items-start justify-between gap-3 ${
+                largeText
+                  ? 'bg-sky-500/15 border-sky-400 text-white'
+                  : 'bg-white/5 border-white/10 text-slate-300 hover:bg-white/10'
+              }`}
+            >
+              <div>
+                <p className="text-sm font-bold">
+                  Mode Ukuran Teks Besar (Ramah Anak &amp; Lansia)
+                </p>
+                <p className="text-xs text-slate-300 mt-1">
+                  Memperbesar huruf di seluruh sistem agar lebih mudah dibaca di ponsel maupun layar posko.
+                </p>
+              </div>
+              <span className="text-xs font-bold text-sky-300 whitespace-nowrap shrink-0">
+                {largeText ? 'Aktif ✓' : 'Nonaktif'}
+              </span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => onChangeOpenMode('portal')}
@@ -710,7 +933,7 @@ export function SettingsView({
             <div>
               <p className="text-sm font-bold">Langsung Buka di Tab Browser Baru</p>
               <p className="text-xs text-slate-300 mt-1">
-                Mengklik kartu Kelompok langsung membuka tautan Google Apps Script / Care Map di tab browser baru.
+                Mengklik kartu eksternal (Misi 03–05) langsung membuka tautan di tab browser baru.
               </p>
             </div>
             {openMode === 'newtab' && <CheckCircle2 className="w-5 h-5 text-sky-300 shrink-0" />}
@@ -720,20 +943,36 @@ export function SettingsView({
 
       <div className="rounded-2xl bg-[#0D2144]/85 border border-sky-300/20 p-5 backdrop-blur-md flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="text-sm font-bold text-white">Riwayat &amp; Favorit Lokal</p>
+          <p className="text-sm font-bold text-white">Riwayat, Favorit &amp; Draft Checklist Lokal</p>
           <p className="text-xs text-slate-300 mt-0.5 tabular-nums">
             {favoriteIds.length} misi favorit tersimpan · {recentIds.length} riwayat akses terakhir
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={onClearRecent}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-semibold text-white transition-colors cursor-pointer"
-        >
-          <RotateCcw className="w-3.5 h-3.5" />
-          <span>Bersihkan Riwayat</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={onClearRecent}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-semibold text-white transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>Bersihkan Riwayat</span>
+          </button>
+
+          {onResetAllLocalData && (
+            <button
+              type="button"
+              onClick={() => {
+                onResetAllLocalData();
+                setResetDone(true);
+                window.setTimeout(() => setResetDone(false), 2500);
+              }}
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-300/30 text-xs font-semibold text-rose-100 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <span>{resetDone ? 'Semua Draft Direset ✓' : 'Reset Semua Draft Lokal'}</span>
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );
