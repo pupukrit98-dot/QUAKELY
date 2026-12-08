@@ -25,6 +25,11 @@ import {
 import { PulseDivider } from './components/QuakelyArtwork';
 import { MissionIcon } from './components/MissionIcon';
 import { MissionPortalView } from './components/MissionPortalView';
+import { Mission02PanduanView } from './components/Mission02PanduanView';
+import { Mission06MediaView } from './components/Mission06MediaView';
+import { Mission07TanggapRasaView } from './components/Mission07TanggapRasaView';
+import { Mission08JejaringView } from './components/Mission08JejaringView';
+import { Mission10MonevView } from './components/Mission10MonevView';
 import { AnalyticsWidgets } from './components/AnalyticsWidgets';
 import {
   DashboardAnalyticsView,
@@ -107,7 +112,14 @@ export default function App() {
     setProfileMenuOpen(false);
     setNoticesModalOpen(false);
 
-    if (openMode === 'newtab') {
+    if (
+      openMode === 'newtab' &&
+      mission.id !== 'mission-02' &&
+      mission.id !== 'mission-06' &&
+      mission.id !== 'mission-07' &&
+      mission.id !== 'mission-08' &&
+      mission.id !== 'mission-10'
+    ) {
       const anchor = document.createElement('a');
       anchor.href = mission.url;
       anchor.target = '_blank';
@@ -454,13 +466,54 @@ export default function App() {
           <div className="max-w-[1280px] mx-auto space-y-4">
             {activeMission ? (
               <div className="pt-3">
-                <MissionPortalView
-                  mission={activeMission}
-                  onSelectMission={(m) => handleOpenMission(m)}
-                  onBackHome={() => setActiveMission(null)}
-                  isFavorite={favoriteIds.includes(activeMission.id)}
-                  onToggleFavorite={handleToggleFavorite}
-                />
+                {activeMission.id === 'mission-02' ? (
+                  <Mission02PanduanView
+                    mission={activeMission}
+                    onBackHome={() => setActiveMission(null)}
+                    isFavorite={favoriteIds.includes(activeMission.id)}
+                    onToggleFavorite={handleToggleFavorite}
+                    onOpenReferralGuide={() => {
+                      const m8 = MISSIONS.find((item) => item.id === 'mission-08');
+                      if (m8) handleOpenMission(m8);
+                    }}
+                  />
+                ) : activeMission.id === 'mission-06' ? (
+                  <Mission06MediaView
+                    mission={activeMission}
+                    onBackHome={() => setActiveMission(null)}
+                    isFavorite={favoriteIds.includes(activeMission.id)}
+                    onToggleFavorite={handleToggleFavorite}
+                  />
+                ) : activeMission.id === 'mission-07' ? (
+                  <Mission07TanggapRasaView
+                    mission={activeMission}
+                    onBackHome={() => setActiveMission(null)}
+                    isFavorite={favoriteIds.includes(activeMission.id)}
+                    onToggleFavorite={handleToggleFavorite}
+                  />
+                ) : activeMission.id === 'mission-08' ? (
+                  <Mission08JejaringView
+                    mission={activeMission}
+                    onBackHome={() => setActiveMission(null)}
+                    isFavorite={favoriteIds.includes(activeMission.id)}
+                    onToggleFavorite={handleToggleFavorite}
+                  />
+                ) : activeMission.id === 'mission-10' ? (
+                  <Mission10MonevView
+                    mission={activeMission}
+                    onBackHome={() => setActiveMission(null)}
+                    isFavorite={favoriteIds.includes(activeMission.id)}
+                    onToggleFavorite={handleToggleFavorite}
+                  />
+                ) : (
+                  <MissionPortalView
+                    mission={activeMission}
+                    onSelectMission={(m) => handleOpenMission(m)}
+                    onBackHome={() => setActiveMission(null)}
+                    isFavorite={favoriteIds.includes(activeMission.id)}
+                    onToggleFavorite={handleToggleFavorite}
+                  />
+                )}
               </div>
             ) : isBerandaHome ? (
               <>
