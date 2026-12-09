@@ -11,6 +11,7 @@ import {
   LifeBuoy,
   Lock,
   MapPin,
+  Package,
   Phone,
   RotateCcw,
   Search,
@@ -43,7 +44,7 @@ interface SubViewProps {
   onClearRecent: () => void;
   onOpenMission: (mission: MissionItem) => void;
   onNavigateTab: (
-    tab: 'dashboard' | 'layanan' | 'katalog' | 'monitoring' | 'direktori' | 'pengaturan'
+    tab: 'dashboard' | 'layanan' | 'katalog' | 'monitoring' | 'direktori' | 'logistik' | 'pengaturan'
   ) => void;
   onOpenNoticesModal: () => void;
   largeText?: boolean;
@@ -83,14 +84,24 @@ export function DashboardAnalyticsView({
               Informasi mudah dibaca untuk anak-anak, orang tua, dan lansia. Hanya menampilkan jumlah kegiatan gabungan tanpa menyimpan identitas pribadi.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => onOpenMission(missions[missions.length - 1])}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <span>Buka Portal Monev (Misi 10)</span>
-            <ArrowRight className="w-4 h-4" />
-          </button>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => onNavigateTab('logistik')}
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/35 text-emerald-100 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Package className="w-4 h-4 text-emerald-300" />
+              <span>Kirim Bantuan Relawan</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenMission(missions[missions.length - 1])}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <span>Buka Portal Monev (Misi 10)</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-5">
@@ -609,7 +620,7 @@ export function MonitoringView({ missions, onOpenMission, onOpenNoticesModal }: 
   );
 }
 
-export function HelpDirectoryView({ missions, onOpenMission }: SubViewProps) {
+export function HelpDirectoryView({ missions, onOpenMission, onNavigateTab }: SubViewProps) {
   const [dirQuery, setDirQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'Semua' | 'Buka & Melayani' | 'Siaga Terjadwal'>('Semua');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -671,6 +682,14 @@ export function HelpDirectoryView({ missions, onOpenMission }: SubViewProps) {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => onNavigateTab('logistik')}
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/35 text-emerald-100 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <Package className="w-4 h-4 text-emerald-300" />
+              <span>Kirim Bantuan Relawan</span>
+            </button>
             {assessmentMission && (
               <button
                 type="button"

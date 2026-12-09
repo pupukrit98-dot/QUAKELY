@@ -12,6 +12,7 @@ import {
   Home,
   MapPin,
   Menu,
+  Package,
   Phone,
   Search,
   Settings,
@@ -25,6 +26,7 @@ import {
   TULUNGAGUNG_POSKOS,
   type MissionItem,
 } from './data/missions';
+import { AID_CATALOG_ITEMS, AID_CATEGORIES } from './data/aidLogisticsData';
 import { EMERGENCY_HOTLINES, SOP_SECTIONS } from './data/mission01Data';
 import { PulseDivider } from './components/QuakelyArtwork';
 import { MissionIcon } from './components/MissionIcon';
@@ -35,6 +37,7 @@ import { Mission06MediaView } from './components/Mission06MediaView';
 import { Mission07TanggapRasaView } from './components/Mission07TanggapRasaView';
 import { Mission08JejaringView } from './components/Mission08JejaringView';
 import { Mission10MonevView } from './components/Mission10MonevView';
+import { PoskoAidView } from './components/PoskoAidView';
 import { AnalyticsWidgets } from './components/AnalyticsWidgets';
 import {
   DashboardAnalyticsView,
@@ -53,6 +56,7 @@ type NavTab =
   | 'katalog'
   | 'monitoring'
   | 'direktori'
+  | 'logistik'
   | 'pengaturan';
 
 interface NavItem {
@@ -68,6 +72,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'katalog', label: 'Katalog Perangkat', icon: FolderKanban },
   { id: 'monitoring', label: 'Monitoring', icon: Activity },
   { id: 'direktori', label: 'Direktori Bantuan', icon: MapPin },
+  { id: 'logistik', label: 'Bantuan Relawan', icon: Package },
   { id: 'pengaturan', label: 'Pengaturan', icon: Settings },
 ];
 
@@ -205,11 +210,32 @@ export default function App() {
     ).slice(0, 3);
   }, [trimmedQuery]);
 
+  const aidSearchResults = useMemo(() => {
+    if (!trimmedQuery) return [];
+    if (
+      trimmedQuery === 'sembako' ||
+      trimmedQuery === 'logistik' ||
+      trimmedQuery === 'relawan'
+    ) {
+      return AID_CATALOG_ITEMS.slice(0, 4);
+    }
+    return AID_CATALOG_ITEMS.filter((item) => {
+      const cat = AID_CATEGORIES.find((c) => c.id === item.category);
+      return (
+        item.name.toLowerCase().includes(trimmedQuery) ||
+        item.targetNote.toLowerCase().includes(trimmedQuery) ||
+        (cat?.label.toLowerCase().includes(trimmedQuery) ?? false) ||
+        (cat?.ageRange.toLowerCase().includes(trimmedQuery) ?? false)
+      );
+    }).slice(0, 4);
+  }, [trimmedQuery]);
+
   const totalSearchHits =
     searchResults.length +
     sopSearchResults.length +
     poskoSearchResults.length +
-    hotlineSearchResults.length;
+    hotlineSearchResults.length +
+    aidSearchResults.length;
 
   const recordRecent = (missionId: string) => {
     setRecentIds((prev) => [missionId, ...prev.filter((id) => id !== missionId)].slice(0, 6));
@@ -529,6 +555,43 @@ export default function App() {
                                   <ChevronRight className="w-4 h-4 text-sky-300 shrink-0" />
                                 </button>
                               ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {aidSearchResults.length > 0 && (
+                          <div className="pt-1 border-t border-white/10">
+                            <p className="px-2.5 pt-1 pb-1 text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+                              Bantuan Relawan &amp; Kebutuhan Posko
+                            </p>
+                            <div className="divide-y divide-white/5">
+                              {aidSearchResults.map((item) => {
+                                const cat = AID_CATEGORIES.find((c) => c.id === item.category);
+                                return (
+                                  <button
+                                    key={item.id}
+                                    type="button"
+                                    onClick={() => {
+                                      setSearchQuery('');
+                                      handleSelectNav('logistik');
+                                    }}
+                                    className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-white/10 text-left transition-colors cursor-pointer"
+                                  >
+                                    <div className="w-9 h-9 rounded-lg bg-emerald-500/20 text-emerald-200 flex items-center justify-center shrink-0">
+                                      <Package className="w-4 h-4" />
+                                    </div>
+                                    <div className="min-w-0 flex-1">
+                                      <p className="text-xs text-emerald-300 font-medium">
+                                        {cat ? `${cat.label} (${cat.ageRange})` : item.category} · {item.unit}
+                                      </p>
+                                      <p className="text-sm font-semibold text-white truncate">
+                                        {item.name}
+                                      </p>
+                                    </div>
+                                    <ChevronRight className="w-4 h-4 text-sky-300 shrink-0" />
+                                  </button>
+                                );
+                              })}
                             </div>
                           </div>
                         )}
@@ -915,6 +978,13 @@ export default function App() {
                   onOpenNoticesModal={() => setNoticesModalOpen(true)}
                 />
               </div>
+            ) : activeTab === 'logistik' ? (
+              <div className="pt-3">
+                <PoskoAidView
+                  onNavigateDirectory={() => handleSelectNav('direktori')}
+                  onNavigateMonitoring={() => handleSelectNav('monitoring')}
+                />
+              </div>
             ) : (
               <div className="pt-3">
                 <SettingsView
@@ -942,6 +1012,7 @@ export default function App() {
                         'quakely_m02_selfcare_v1',
                         'quakely_m07_draft_v1',
                         'quakely_m10_draft_v1',
+                        'quakely_aid_logistics_v1',
                       ].forEach((k) => window.localStorage.removeItem(k));
                     } catch {
                       // Ignore
